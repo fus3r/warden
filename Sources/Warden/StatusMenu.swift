@@ -682,13 +682,13 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     private func tooltip(for session: AgentSession, showsTrace: Bool) -> String {
         var lines: [String] = []
-        let agent = session.provider == .claude ? "Claude Code" : "Codex"
+        let agent = session.provider.agentName
         if let title = session.title { lines.append(title) }
         let host = session.remote.map { "SSH on \($0.label)" } ?? SessionNavigator.hostName(SessionNavigator.hostBundleID(for: session, processes: store.processes))
         lines.append(["\(session.provider.rawValue)\(host.map { " in \($0)" } ?? "")", session.model]
             .compactMap { $0 }.joined(separator: " · "))
         if let value = session.contextPercent {
-            let source = session.contextEvidence == .provider ? "reported by Claude Code" : "estimated from the \(session.remote == nil ? "local" : "remote") log"
+            let source = session.contextEvidence == .provider ? "reported by \(agent)" : "estimated from the \(session.remote == nil ? "local" : "remote") log"
             lines.append("Context \(Int(value.rounded()))%, \(source)")
         } else {
             lines.append("Context unavailable")
@@ -741,8 +741,12 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     private func usageTooltip() -> String {
         let lines = store.windows.map { window -> String in
-            let source = window.provider == .claude ? "Claude account, reported by Claude Code"
-                : window.evidence == .provider ? "Codex account, read through the Codex CLI" : "Codex session log"
+            let source: String
+            switch window.provider {
+            case .claude: source = "Claude account, reported by Claude Code"
+            case .codex: source = window.evidence == .provider ? "Codex account, read through the Codex CLI" : "Codex session log"
+            case .antigravity: source = "Antigravity plan, reported by the Antigravity CLI's status line"
+            }
             let reset = window.resetsAt.map { ", resets \(MenuFormat.resetPhrase($0))" } ?? ""
             // Where this window went so far, by project, when its rises have been split.
             let shares = (store.quota?.projects(inCurrent: window.id) ?? []).filter { $0.points >= 0.5 }.prefix(3)

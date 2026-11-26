@@ -3,8 +3,18 @@ import Foundation
 public enum AgentProvider: String, Codable, CaseIterable, Identifiable, Sendable {
     case codex = "Codex"
     case claude = "Claude"
+    case antigravity = "Antigravity"
 
     public var id: String { rawValue }
+
+    /// The agent's own name, for sentences: "Claude Code", "Codex", "Antigravity".
+    public var agentName: String {
+        switch self {
+        case .claude: return "Claude Code"
+        case .codex: return "Codex"
+        case .antigravity: return "Antigravity"
+        }
+    }
 }
 
 public enum AgentPhase: String, Codable {
@@ -67,9 +77,14 @@ public struct UsageWindow: Codable, Equatable, Identifiable {
     }
 
     /// "Claude 5h", or "Fable 7d" for a limit on one model, whose name already says which provider it is.
-    /// Another account's limits start with its name: "work 5h", "work Fable 7d".
+    /// Another account's limits start with its name: "work 5h", "work Fable 7d". Antigravity's limits are per model
+    /// group: "Gemini 5h", and "AG 3P 7d" for the other companies' models it offers, which must not read like those
+    /// companies' own limits. The menu gives a label 76 points, which "AG Gemini 5h" overflows.
     public var rowLabel: String {
-        ([account ?? scope ?? provider.rawValue, account == nil ? nil : scope, shortLabel].compactMap { $0 }).joined(separator: " ")
+        if provider == .antigravity {
+            return [scope == AntigravityStatus.thirdParty ? "AG 3P" : scope ?? "AG", shortLabel].joined(separator: " ")
+        }
+        return ([account ?? scope ?? provider.rawValue, account == nil ? nil : scope, shortLabel].compactMap { $0 }).joined(separator: " ")
     }
 
     /// Full name for sentences and alerts: "Claude 5h", "Claude Fable 7d", "Claude (work) 5h".
@@ -314,11 +329,13 @@ public struct BridgeStatus: Codable {
     /// The model id, such as "claude-opus-5-5", beside `model`, its display name.
     public var modelID: String?
     public var cache: StatusCache?
+    /// The agent whose status line wrote this. Nil in files from bridges before Antigravity, which are Claude Code's.
+    public var provider: AgentProvider?
 
     public init(sessionID: String, cwd: String, projectDir: String? = nil, sessionName: String? = nil,
                 model: String?, contextPercent: Double?, totalTokens: Int?,
                 windows: [UsageWindow], host: SessionHost? = nil, updatedAt: Date, account: String? = nil,
-                modelID: String? = nil, cache: StatusCache? = nil) {
+                modelID: String? = nil, cache: StatusCache? = nil, provider: AgentProvider? = nil) {
         self.sessionID = sessionID
         self.cwd = cwd
         self.projectDir = projectDir
@@ -332,6 +349,7 @@ public struct BridgeStatus: Codable {
         self.account = account
         self.modelID = modelID
         self.cache = cache
+        self.provider = provider
     }
 }
 
@@ -346,9 +364,11 @@ public struct BridgeEvent: Codable, Identifiable {
     public var host: SessionHost?
     /// The account the hook runs for. Older events omit it.
     public var account: String?
+    /// The agent whose hook or status line wrote this. Nil in files from bridges before Antigravity, which are Claude Code's.
+    public var provider: AgentProvider?
 
     public init(id: String, sessionID: String, cwd: String, kind: String, at: Date,
-                detail: String? = nil, host: SessionHost? = nil, account: String? = nil) {
+                detail: String? = nil, host: SessionHost? = nil, account: String? = nil, provider: AgentProvider? = nil) {
         self.id = id
         self.sessionID = sessionID
         self.cwd = cwd
@@ -357,6 +377,7 @@ public struct BridgeEvent: Codable, Identifiable {
         self.detail = detail
         self.host = host
         self.account = account
+        self.provider = provider
     }
 }
 
@@ -412,8 +433,8 @@ public struct WardenState: Codable, Equatable {
         self.updatedAt = updatedAt
     }
 
-    /// One line for a status bar: "1 needs you · 2 working · Claude 5h 87% · Fable 7d 94%".
-    public static func line(state: WardenState?, windows: [UsageWindow], now: Date = Date()) -> String {
+    /// One line for a status bar: "1 needs you · 2 working · Claude 5h 87% · Fable 7d 94%", or `empty` with nothing to say.
+    public static func line(state: WardenState?, windows: [UsageWindow], now: Date = Date(), empty: String = "No agents") -> String {
         var parts: [String] = []
         if let state, now.timeIntervalSince(state.updatedAt) < 120 {
             if state.needsYou > 0 { parts.append(state.needsYou == 1 ? "1 needs you" : "\(state.needsYou) need you") }
@@ -421,7 +442,7 @@ public struct WardenState: Codable, Equatable {
         }
         parts += windows.filter { $0.isCurrent(now: now) }
             .map { "\($0.rowLabel) \(Int($0.usedPercent.rounded()))%" }
-        return parts.isEmpty ? "No agents" : parts.joined(separator: " · ")
+        return parts.isEmpty ? empty : parts.joined(separator: " · ")
     }
 }
 

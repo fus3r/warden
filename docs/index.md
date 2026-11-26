@@ -1,6 +1,6 @@
 # Warden
 
-Your Claude Code and Codex sessions, in the macOS menu bar.
+Your Claude Code, Codex and Antigravity sessions, in the macOS menu bar.
 { .warden-lead }
 
 <div class="warden-home" markdown="1">

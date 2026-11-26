@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Follow Antigravity sessions after connecting it in Settings: the CLI's status line reports context, plan limits per model group and approvals waiting, and hooks report turns in the CLI and the Antigravity app. Warden never runs `agy` or contacts Google.
+- Resume an ended Antigravity CLI conversation in a new Terminal tab.
+
 ## 0.4.0 beta (build 14)
 
 - Add Live Output, a window of read-only terminals for active local Claude Code and Codex agents, including Codex runs started by Claude Code. Each pane shows the agent's replies as its command-line interface formats them, with a status line for the turn's running time and latest command.

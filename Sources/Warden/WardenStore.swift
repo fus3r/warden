@@ -73,6 +73,7 @@ final class WardenStore: ObservableObject {
     @Published private(set) var nativeApps: [String] = []
     @Published private(set) var scannedAt: Date?
     @Published private(set) var claudeConnection: ClaudeConnection = .notConnected
+    @Published private(set) var antigravityConnection: ClaudeConnection = .notConnected
     @Published var connectionMessage: String?
     @Published private(set) var loginStatus = SMAppService.mainApp.status
     @Published private(set) var loginError: String?
@@ -334,7 +335,9 @@ final class WardenStore: ObservableObject {
             for account in accounts where account.provider == .claude {
                 connections[account.id] = ClaudeInstaller.status(helper: helper, settingsURL: Self.settings(of: account), events: events)
             }
+            let antigravity = AntigravityInstaller.status(helper: helper)
             DispatchQueue.main.async {
+                if self?.antigravityConnection != antigravity { self?.antigravityConnection = antigravity }
                 self?.apply(result, connections: connections)
             }
         }
@@ -701,6 +704,53 @@ final class WardenStore: ObservableObject {
         }
     }
 
+    /// Asks before changing Antigravity's settings and hook file, and says exactly what changes. Returns true when connected.
+    @discardableResult
+    func confirmAndConnectAntigravity() -> Bool {
+        NSApp.activate()
+        let alert = NSAlert()
+        let repair = antigravityConnection == .needsRepair
+        alert.messageText = repair ? "Repair Warden's Antigravity connection?" : "Connect Antigravity to Warden?"
+        alert.informativeText = """
+        Warden adds:
+        • a status line command to ~/.gemini/antigravity-cli/settings.json, below Antigravity's own line. A status \
+        line of your own keeps running, and Warden prints what it prints;
+        • hooks for \(ListFormatter.localizedString(byJoining: AntigravityInstaller.hookEvents)) to \
+        ~/.gemini/config/hooks.json, which the CLI and the Antigravity app share.
+
+        Everything else in both files stays as it is. Each file is saved once as a .warden-backup.json copy, and the \
+        state before each change as .warden-previous.json. Warden never runs agy or reads your Google sign-in. \
+        Disconnect in Settings removes the hooks and restores your status line.
+        """
+        alert.addButton(withTitle: repair ? "Repair" : "Connect")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return false }
+        do {
+            try AntigravityInstaller.install(helper: helperURL)
+            antigravityConnection = AntigravityInstaller.status(helper: helperURL)
+            connectionMessage = "Antigravity is connected. Open CLI sessions report on their next state change."
+            refresh()
+            return antigravityConnection == .connected
+        } catch {
+            connectionMessage = error.localizedDescription
+            let failure = NSAlert()
+            failure.messageText = "Warden could not connect Antigravity"
+            failure.informativeText = error.localizedDescription
+            failure.runModal()
+            return false
+        }
+    }
+
+    func disconnectAntigravity() {
+        do {
+            try AntigravityInstaller.uninstall()
+            antigravityConnection = AntigravityInstaller.status(helper: helperURL)
+            connectionMessage = "Warden's Antigravity hooks were removed. Your previous status line is back."
+        } catch {
+            connectionMessage = error.localizedDescription
+        }
+    }
+
     func disconnectClaude(_ account: AgentAccount? = nil) {
         let settings = account.map(Self.settings) ?? ClaudeInstaller.defaultSettingsURL
         do {
@@ -885,7 +935,8 @@ final class WardenStore: ObservableObject {
             if !incidents.isEmpty { incidents = [:] }
             return
         }
-        for provider in AgentProvider.allCases {
+        // Warden knows no Statuspage-format status page for Antigravity.
+        for provider in AgentProvider.allCases where provider != .antigravity {
             let failing = sessions.contains {
                 $0.provider == provider && $0.attention == .failure && ProviderStatus.mayBeProvider($0.detail)
             }

@@ -184,6 +184,23 @@ struct WardenSettings: View {
                     SettingLabel("Check the provider's status page when a session fails",
                                  detail: "When a session stops on an error that may come from Anthropic or OpenAI, such as an overloaded service, Warden reads status.claude.com or status.openai.com, at most every five minutes, and names the incident under the session. This check sends nothing about you or your sessions.")
                 }
+                LabeledContent {
+                    switch store.antigravityConnection {
+                    case .connected:
+                        Button("Disconnect") { store.disconnectAntigravity() }
+                    case .needsRepair:
+                        Button("Repair") { store.confirmAndConnectAntigravity() }
+                    case .notConnected:
+                        Button("Connect") { store.confirmAndConnectAntigravity() }
+                    }
+                } label: {
+                    Label {
+                        SettingLabel("Antigravity", detail: antigravityDescription)
+                    } icon: {
+                        Image(systemName: store.antigravityConnection == .connected ? "checkmark.circle.fill" : "circle.dotted")
+                            .foregroundStyle(store.antigravityConnection == .connected ? Color.green : Color.secondary)
+                    }
+                }
                 Label {
                     SettingLabel("Codex", detail: store.sessions.contains(where: { $0.provider == .codex })
                                  ? "Local sessions observed. Reads bounded log tails; context is an estimate."
@@ -371,6 +388,14 @@ struct WardenSettings: View {
         case .connected: return "Hooks and status line report exact context, limits, and approvals."
         case .needsRepair: return "Warden's hooks point to another copy of the app."
         case .notConnected: return "Connect for exact context, limits, and approval alerts. Your Claude Code settings are backed up first."
+        }
+    }
+
+    private var antigravityDescription: String {
+        switch store.antigravityConnection {
+        case .connected: return "The CLI's status line reports context, plan limits, and approvals; hooks report the app's conversations too. Warden never runs agy."
+        case .needsRepair: return "Warden's Antigravity hooks point to another copy of the app."
+        case .notConnected: return "Connect for sessions, context, and plan limits from the CLI's status line and hooks. Your Antigravity files are backed up first."
         }
     }
 

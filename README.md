@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/assets/warden_logo.png" width="96" height="96" alt="Warden lantern logo">
   <h1>Warden</h1>
-  <p>Your Claude Code and Codex sessions, in the macOS menu bar.</p>
+  <p>Your Claude Code, Codex and Antigravity sessions, in the macOS menu bar.</p>
   <p>
     <a href="https://github.com/fus3r/warden/releases"><strong>Download for macOS</strong></a> ·
     <a href="https://warden.readthedocs.io/en/latest/">Documentation</a> ·

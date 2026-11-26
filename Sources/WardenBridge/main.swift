@@ -19,12 +19,20 @@ case "install-claude", "uninstall-claude":
         fputs("\(error.localizedDescription)\n", stderr)
         exit(1)
     }
+case "install-antigravity", "uninstall-antigravity":
+    do {
+        if mode == "install-antigravity" { try AntigravityInstaller.install(helper: helper) }
+        else { try AntigravityInstaller.uninstall() }
+        print(mode == "install-antigravity" ? "Antigravity connected" : "Antigravity disconnected")
+        exit(0)
+    } catch {
+        fputs("\(error.localizedDescription)\n", stderr)
+        exit(1)
+    }
 case "status":
     // For scripts and status bars: counts and limits, as text or with --json.
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-    let state = (try? Data(contentsOf: WardenPaths.stateFile)).flatMap { try? decoder.decode(WardenState.self, from: $0) }
-    let windows = ((try? Data(contentsOf: WardenPaths.usageFile)).flatMap { try? decoder.decode([UsageWindow].self, from: $0) } ?? [])
+    let state = savedState()
+    let windows = savedWindows()
         .sorted { ($0.provider.rawValue, $0.account ?? "", $0.durationMinutes ?? 0, $0.scope ?? "")
             < ($1.provider.rawValue, $1.account ?? "", $1.durationMinutes ?? 0, $1.scope ?? "") }
     if arguments.contains("--json") {
@@ -47,7 +55,7 @@ case "status":
         print(WardenState.line(state: state, windows: windows))
     }
     exit(0)
-case "claude-status", "claude-event":
+case "claude-status", "claude-event", "agy-status", "agy-event":
     break
 default:
     exit(0)
@@ -55,13 +63,16 @@ default:
 
 let input = FileHandle.standardInput.readDataToEndOfFile()
 let object = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any] ?? [:]
+let antigravity = mode.hasPrefix("agy-")
 // Cursor and Devin also run the hooks in Claude Code's settings, for sessions of their own.
-if object["cursor_version"] != nil || ProcessInfo.processInfo.environment["DEVIN_PROJECT_DIR"] != nil { exit(0) }
-let rawID = (object["session_id"] as? String) ?? ""
+if !antigravity, object["cursor_version"] != nil || ProcessInfo.processInfo.environment["DEVIN_PROJECT_DIR"] != nil { exit(0) }
+// Antigravity names a session by its conversation: `conversation_id` in the status line, `conversationId` in hooks.
+let rawID = (object[mode == "agy-status" ? "conversation_id" : mode == "agy-event" ? "conversationId" : "session_id"] as? String) ?? ""
 let safeID = String(rawID.filter { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }.prefix(128))
 let now = Date()
-let account = AgentAccount.claudeName(environment: ProcessInfo.processInfo.environment,
-                                     home: FileManager.default.homeDirectoryForCurrentUser)
+// Antigravity has one sign-in; a CLAUDE_CONFIG_DIR it inherited names no Antigravity account.
+let account = antigravity ? nil : AgentAccount.claudeName(environment: ProcessInfo.processInfo.environment,
+                                                          home: FileManager.default.homeDirectoryForCurrentUser)
 let encoder = JSONEncoder()
 encoder.dateEncodingStrategy = .iso8601
 
@@ -112,24 +123,8 @@ if mode == "claude-status" {
              in: WardenPaths.statusDirectory)
     }
 
-    if let index = arguments.firstIndex(of: "--chain"), index + 1 < arguments.count,
-       let command = ClaudeInstaller.chainedCommand(arguments[index + 1]) {
-        // Run the status line that was configured before Warden, with the same input, and show its output.
-        let process = Process()
-        let output = Pipe()
-        let stdin = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        process.arguments = ["-c", command]
-        process.standardInput = stdin
-        process.standardOutput = output
-        if (try? process.run()) != nil {
-            DispatchQueue.global().async {
-                try? stdin.fileHandleForWriting.write(contentsOf: input)
-                try? stdin.fileHandleForWriting.close()
-            }
-            try? FileHandle.standardOutput.write(contentsOf: output.fileHandleForReading.readDataToEndOfFile())
-            process.waitUntilExit()
-        }
+    if let command = chainedCommand() {
+        printChained(command)
     } else {
         var parts: [String] = []
         if let name = model["display_name"] as? String { parts.append(name) }
@@ -137,6 +132,37 @@ if mode == "claude-status" {
         for window in windows { parts.append("\(window.label) \(Int(window.usedPercent.rounded()))%") }
         print(parts.joined(separator: " · "))
     }
+} else if mode == "agy-status" {
+    // The CLI runs its status line each time the session's state changes, at most every 300 ms. The status is saved
+    // each time; an event only when the state changed, such as a turn that started, ended, or waits for approval.
+    if !safeID.isEmpty {
+        let status = AntigravityStatus.bridgeStatus(object, sessionID: safeID, host: agentHost(), now: now)
+        save(status, in: WardenPaths.statusDirectory)
+        let previous = previousEvent()
+        if let kind = AntigravityStatus.eventKind(object, previous: previous?.kind), kind != previous?.kind {
+            save(BridgeEvent(id: UUID().uuidString, sessionID: safeID, cwd: status.cwd, kind: kind, at: now,
+                             detail: kind == "failure" ? "error" : nil, host: status.host, provider: .antigravity),
+                 in: WardenPaths.eventDirectory)
+        }
+    }
+    if let command = chainedCommand() {
+        printChained(command)
+    } else {
+        // Antigravity's own line shows its limits above this one; Warden adds who needs you and the other agents' limits.
+        let line = WardenState.line(state: savedState(), windows: savedWindows().filter { $0.provider != .antigravity }, empty: "")
+        print(line.isEmpty ? "" : "Warden · \(line)")
+    }
+} else if mode == "agy-event", !safeID.isEmpty {
+    // Antigravity reads a hook's output as its decision, so this prints nothing.
+    let previous = previousEvent()
+    let transcript = (object["transcriptPath"] as? String).map { URL(fileURLWithPath: $0) }
+    guard let result = AntigravityHookEvent.kind(object, previous: previous?.kind,
+                                                 lastAnswer: { transcript.flatMap { AntigravityStatus.lastAnswer(transcript: $0) } })
+    else { exit(0) }
+    let cwd = (object["cwd"] as? String) ?? (object["workspacePaths"] as? [String])?.first ?? previous?.cwd ?? ""
+    save(BridgeEvent(id: UUID().uuidString, sessionID: safeID, cwd: cwd, kind: result.kind, at: now, detail: result.detail,
+                     host: agentHost(), provider: .antigravity),
+         in: WardenPaths.eventDirectory)
 } else if mode == "claude-event", !safeID.isEmpty {
     let name = object["hook_event_name"] as? String ?? ""
     guard let kind = ClaudeHookEvent.kind(event: name, notification: object["notification_type"] as? String,
@@ -161,6 +187,51 @@ if mode == "claude-status" {
     }
 }
 exit(0)
+
+func savedState() -> WardenState? {
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    return (try? Data(contentsOf: WardenPaths.stateFile)).flatMap { try? decoder.decode(WardenState.self, from: $0) }
+}
+
+func savedWindows() -> [UsageWindow] {
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    return (try? Data(contentsOf: WardenPaths.usageFile)).flatMap { try? decoder.decode([UsageWindow].self, from: $0) } ?? []
+}
+
+/// The last event the bridge recorded for this session, which an Antigravity state change is compared with.
+func previousEvent() -> BridgeEvent? {
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    let file = WardenPaths.eventDirectory.appendingPathComponent("\(safeID).json")
+    return (try? Data(contentsOf: file)).flatMap { try? decoder.decode(BridgeEvent.self, from: $0) }
+}
+
+/// The status line that was configured before Warden, from `--chain`.
+func chainedCommand() -> String? {
+    guard let index = arguments.firstIndex(of: "--chain"), index + 1 < arguments.count else { return nil }
+    return ClaudeInstaller.chainedCommand(arguments[index + 1])
+}
+
+/// Runs that status line with the same input and shows its output.
+func printChained(_ command: String) {
+    let process = Process()
+    let output = Pipe()
+    let stdin = Pipe()
+    process.executableURL = URL(fileURLWithPath: "/bin/sh")
+    process.arguments = ["-c", command]
+    process.standardInput = stdin
+    process.standardOutput = output
+    if (try? process.run()) != nil {
+        DispatchQueue.global().async {
+            try? stdin.fileHandleForWriting.write(contentsOf: input)
+            try? stdin.fileHandleForWriting.close()
+        }
+        try? FileHandle.standardOutput.write(contentsOf: output.fileHandleForReading.readDataToEndOfFile())
+        process.waitUntilExit()
+    }
+}
 
 /// Shows a permission request in a running Warden and waits for its answer. Returns nil at once when Warden is not
 /// running, and nil later when Warden sees the prompt answered in the terminal or the user does not answer.

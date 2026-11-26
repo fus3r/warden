@@ -48,7 +48,8 @@ public struct AgentAccount: Hashable, Identifiable, Sendable {
 public enum Accounts {
     /// Whether a session, quota reading, or approval belongs to an account still being followed.
     public static func follows(_ provider: AgentProvider, account: String?, in accounts: [AgentAccount]) -> Bool {
-        accounts.contains { $0.provider == provider && $0.name == account }
+        // Antigravity has one sign-in on this Mac and no account folders to follow or leave out.
+        provider == .antigravity || accounts.contains { $0.provider == provider && $0.name == account }
     }
 
     /// The default accounts, other folders in the home folder that hold an agent's sessions, such as

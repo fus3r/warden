@@ -138,6 +138,17 @@ enum SessionNavigator {
 
     /// A new Terminal tab opens the saved conversation, or attaches to its existing background process.
     private static func resume(_ session: AgentSession, accounts: [AgentAccount]) {
+        if session.provider == .antigravity {
+            // The CLI keeps its own conversations; the app's are not listed there, and the app reopens them itself.
+            guard session.host?.processName == "agy", UUID(uuidString: session.id) != nil,
+                  let executable = AccountUsage.executable("agy") else {
+                showError("Open this conversation in the Antigravity app, which keeps its own list of conversations.")
+                return
+            }
+            let invocation = [executable.path, "--conversation", session.id].map(SessionNavigation.shellQuote).joined(separator: " ")
+            runInTerminal(session.cwd.isEmpty ? invocation : "cd -- \(SessionNavigation.shellQuote(session.cwd)) && \(invocation)")
+            return
+        }
         let name = session.provider == .claude ? "claude" : "codex"
         guard let executable = AccountUsage.executable(name),
               let account = accounts.first(where: { $0.provider == session.provider && $0.name == session.account }),

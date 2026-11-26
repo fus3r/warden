@@ -106,13 +106,13 @@ public enum ClaudeInstaller {
         command.contains("WardenBridge") && command.contains(" claude-event")
     }
 
-    private static func chainArgument(_ command: String) -> String? {
+    static func chainArgument(_ command: String) -> String? {
         guard let range = command.range(of: " --chain ") else { return nil }
         let value = command[range.upperBound...].trimmingCharacters(in: .whitespaces)
         return value.isEmpty ? nil : value
     }
 
-    private static func quoted(_ helper: URL) -> String {
+    static func quoted(_ helper: URL) -> String {
         let path = helper.path.replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
             .replacingOccurrences(of: "$", with: "\\$")

@@ -1,6 +1,6 @@
 # Connect your sessions
 
-Warden discovers local Claude Code and Codex sessions. Connect Claude Code for exact context readings and approval buttons; add the VS Code companion for precise terminal selection.
+Warden discovers local Claude Code and Codex sessions. Connect Claude Code for exact context readings and approval buttons, and connect Antigravity to follow its sessions and plan limits; add the VS Code companion for precise terminal selection.
 
 For agents running on a Linux server, use **Settings → SSH**. See [Remote agents over SSH](remote-ssh.md) for key authentication, tmux navigation and clusters.
 
@@ -33,6 +33,23 @@ Start Codex as usual. Warden reads recent session logs under `$CODEX_HOME/sessio
 Context is estimated from the last input token count and logged capacity. Spawned threads and reviews are grouped with the session that started them.
 
 Monitoring and answering have different coverage: [Approvals and questions](prompts.md#codex) explains the shared terminal server and sessions whose prompts stay in their own window.
+
+## Antigravity
+
+1. Install Google's Antigravity CLI (`agy`) and sign in once in a terminal.
+2. Choose **Connect** next to **Antigravity** in **Settings → General**.
+3. Review the proposed changes, then connect.
+4. Start `agy` in a terminal and send a prompt. The session appears on its next state change.
+
+Warden adds a status line command to `~/.gemini/antigravity-cli/settings.json`, and a `warden` hook set for `SessionStart`, `PreInvocation` and `Stop` to `~/.gemini/config/hooks.json`, which the CLI and the Antigravity app share. Antigravity's own status line stays, with Warden's line below it. A custom status line keeps running: the bridge runs your command with the same input and prints its output. Other settings and hook sets stay as they are.
+
+Before changing a file, Warden saves the original as `settings.warden-backup.json` or `hooks.warden-backup.json` beside it, and the state before each change as `.warden-previous.json`. **Disconnect** removes Warden's hooks and restores your status line.
+
+The CLI runs its status line each time a session's state changes. That gives Warden the conversation, its title, model, context use, plan limits, and whether a tool waits for your approval. Hooks report when a turn starts and stops, also in the Antigravity app, which runs no status line: the app's conversations show their state but no context or limits. A stop counts as a question when the final reply, read from the end of the session's transcript, asks one.
+
+The bridge records context, limit readings, event types, conversation titles, and process identifiers. It does not store prompts, replies, or the account email and plan that the status line also carries. Answer approvals in Antigravity itself: Warden alerts you but cannot answer them.
+
+Warden never runs `agy` and never contacts Google. Antigravity's terms do not allow other software to use its sign-in, so everything comes from the status line and hooks Antigravity runs itself. Headless `agy -p` runs start no status line.
 
 ## VS Code companion
 

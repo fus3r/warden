@@ -104,13 +104,17 @@ final class TelemetryScanner: @unchecked Sendable {
                 continue
             }
             // Without a transcript, bridge events are the only activity record, so they always apply.
-            let base = AgentSession(id: id, provider: .claude, surface: "Claude Code", cwd: status.cwd,
+            // Antigravity sessions always come this way: Warden reads only its status line and hooks.
+            let provider = status.provider ?? .claude
+            let base = AgentSession(id: id, provider: provider, surface: provider.agentName, cwd: status.cwd,
                                     updatedAt: .distantPast)
             sessions.append(TelemetryParser.merge(base, status: status, event: bridge.events[id]))
         }
         for (id, event) in bridge.events where !seen.contains(id) && bridge.status[id] == nil && !emptyTranscripts.contains(id) {
             guard event.at > now.addingTimeInterval(-6 * 3600) else { continue }
-            let base = AgentSession(id: id, provider: .claude, surface: "Claude Code", cwd: event.cwd,
+            // The Antigravity app runs hooks but no status line, so its conversations have events only.
+            let provider = event.provider ?? .claude
+            let base = AgentSession(id: id, provider: provider, surface: provider.agentName, cwd: event.cwd,
                                     updatedAt: .distantPast)
             sessions.append(TelemetryParser.merge(base, status: nil, event: event))
         }
@@ -444,6 +448,7 @@ final class TelemetryScanner: @unchecked Sendable {
             let provider: AgentProvider
             if name == "codex" { provider = .codex }
             else if name == "claude" { provider = .claude }
+            else if name == "agy" { provider = .antigravity }
             else { continue }
             // App servers also run beneath Codex's tools on the TUI's own TTY and cwd. Counting one as
             // another agent makes the editor's exact terminal match ambiguous.

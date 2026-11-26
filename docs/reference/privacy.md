@@ -8,6 +8,8 @@ Warden monitors coding activity on the Mac and optionally on Linux hosts you con
 | --- | --- | --- | --- |
 | Claude Code CLI, IDE extension, Desktop Code | Local transcripts and optional hooks; supported permission prompts, questions, failures, and interruptions | Exact with bridge | Claude Code usage read, then bridge values |
 | Codex CLI, VS Code extension, desktop app | Local logs; supported shared terminal-server approvals and Plan-mode questions; input events and completion/failure signals | Estimated | Local CLI account read per bucket, then log values |
+| Antigravity CLI | Status line and hooks once connected; approvals waiting, questions, failures and finished turns; no answering | Exact from the status line | Status line values per model group while a CLI session is open |
+| Antigravity app | Hooks once connected; turns starting, questions, failures and finished turns | Unavailable | Unavailable |
 | Linux agents over SSH | Redacted remote logs and current-user process metadata; Claude agent status when supported; remote questions answered in the terminal | Codex estimated; Claude unavailable without an exact reading | Remote CLI account read, then log values, separately labeled by host |
 | ChatGPT and Claude native apps outside coding sessions | App presence only | Unavailable | Unavailable |
 
@@ -22,6 +24,8 @@ Session scans run every eight seconds. They consider at most 28 recent Claude lo
 **Live Output** reads messages and tool activity from the selected local logs, including available subagent logs. It reads up to 4 MB when it opens a log and up to 1 MB at a time as the log changes. Recent entries stay in memory. Output stays in the Mac window. Warden creates no separate transcript file and shares no output with remote hosts or paired devices.
 
 A session counts as running while its agent process lives. A quiet transcript during a long reasoning step does not itself mark the session inactive.
+
+For Antigravity, Warden reads no session logs during scans. When a turn stops, the bridge reads at most the last 512 KB of that session's transcript to tell a question from a finished task, and keeps neither the reply nor its text. It never runs `agy` and sends nothing to Google.
 
 The SSH collector uses the same head/tail sizes, widens unresolved tails to at most 8 MB, and caches unchanged files. It sends at most 84 logs in a 2 MB snapshot. Message text, tool arguments/results and unknown payload fields are removed on the remote host before transmission. Session titles and project paths are metadata and do cross SSH. See [Remote agents over SSH](../guide/remote-ssh.md) for observation limits.
 

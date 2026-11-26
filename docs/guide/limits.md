@@ -4,7 +4,7 @@ Context belongs to a conversation. Usage limits belong to an account and may be 
 
 ## Context readings
 
-The ring beside a working session shows how much of its context window is used. Claude Code's bridge provides an exact reading; Codex's reading is estimated from the last input tokens and logged capacity. Unavailable information stays unavailable.
+The ring beside a working session shows how much of its context window is used. Claude Code's bridge provides an exact reading, as does Antigravity's CLI through its status line; Codex's reading is estimated from the last input tokens and logged capacity. Unavailable information stays unavailable.
 
 Choose context warnings in **Settings → General**. A high reading can be a reason to compact or start a new session in the agent's own interface; Warden does not do that for you.
 
@@ -32,6 +32,8 @@ Warden can keep limits current between sessions, every ten minutes and when you 
 The provider's CLI uses its own sign-in and contacts its service. Warden does not read credentials. Failed reads retain the previous telemetry. Turn **Keep Claude limits current** or **Keep Codex limits current** off in **Settings → General** if needed. The [connection guide](connections.md) shows this settings tab.
 
 Claude Code marks its usage request experimental. Warden reads the supported fields for shared windows, model-specific windows, and extra usage. See [Sources and privacy](../reference/privacy.md) for full coverage.
+
+Antigravity reports its plan limits only through its CLI's status line, so they update while a connected `agy` session is open; Warden has no read between sessions. Each limit belongs to a model group: **Gemini 5h** and **Gemini 7d**, and **AG 3P 5h** and **AG 3P 7d** for the other companies' models Antigravity offers, so those do not read like Claude Code's limit. Alerts use full names, such as *Antigravity Gemini 5h*. A group appears once you use it; until then Antigravity reports no window for it.
 
 ## Use a reset before it expires
 

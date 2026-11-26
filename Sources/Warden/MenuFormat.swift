@@ -29,6 +29,7 @@ enum MenuFormat {
         case "max_output_tokens": return "Stopped: the reply was too long"
         case "model_not_found": return "Stopped: the model is unavailable"
         case "invalid_request": return "Stopped: the request was rejected"
+        case "max_steps_exceeded": return "Stopped: the turn reached its step limit"
         default: return "Stopped with an error"
         }
     }
