@@ -84,35 +84,51 @@ public final class UsageHistory: @unchecked Sendable {
         let dayNumber = Int32(now.timeIntervalSince1970 / 86_400)
         for (provider, root, account) in roots(accounts) {
             for (file, size, modified) in logs(in: root, since: since) {
-                // Keyed by file name, which holds the session id, so a log moved to Codex's archive is not read again.
-                let key = "\(provider.rawValue)/\(file.lastPathComponent)"
+                // Keyed by file name, which holds the session id, so a log moved to Codex's archive, or compressed
+                // there, is not read again: the compressed log holds the same lines at the same offsets.
+                let compressed = file.pathExtension == "zst"
+                let key = "\(provider.rawValue)/\(compressed ? String(file.lastPathComponent.dropLast(4)) : file.lastPathComponent)"
                 modifiedAt[key] = modified
                 let claim: ((String) -> Bool)? = provider == .claude ? { [unowned self] in self.claim($0, log: key, day: dayNumber) } : nil
-                if let backfill, modified >= backfill, let known = active.cursors[key]?.offset ?? archive.settled[key]?.offset, known > 0 {
+                // A compressed log is decompressed once, and only when its lines are needed.
+                var unpacked: Data?
+                var unpackTried = false
+                func source() -> LogSource? {
+                    guard compressed else { return .file(file) }
+                    if !unpackTried { unpacked = Self.decompressed(file); unpackTried = true }
+                    return unpacked.map(LogSource.data)
+                }
+                if let backfill, modified >= backfill, let known = active.cursors[key]?.offset ?? archive.settled[key]?.offset, known > 0,
+                   let source = source() {
                     // Read what earlier updates already counted, for its times only; its records are discarded. Replies
                     // copied into several logs count once, and the logs they belong to keep them from now on.
                     var replay = LedgerCursor(session: Self.session(of: file, provider: provider), account: account)
-                    _ = read(file, provider: provider, cursor: &replay, through: known,
+                    _ = read(source, provider: provider, cursor: &replay, through: known,
                              events: { if $0.at >= backfill { events.append($0) } }, claim: claim)
                 }
                 if let last = seen[file.path], last.size == size, last.modified == modified { continue }
                 seen[file.path] = (size, modified)
+                // Codex compresses a log it finished. Once that log was settled, all of it was counted, and a session
+                // older than the kept history is not worth decompressing.
+                if compressed, archive.settled[key] != nil || !Self.withinHistory(file, now: now) { continue }
+                guard let source = source() else { continue }
+                let length = source.length ?? UInt64(size)
                 var cursor = active.cursors[key] ?? LedgerCursor(session: Self.session(of: file, provider: provider), account: account)
                 if active.cursors[key] == nil, let settled = archive.settled[key] {
-                    guard UInt64(size) > settled.offset else { continue }
+                    guard length > settled.offset else { continue }
                     if let checkpoint = settled.checkpoint {
                         cursor = checkpoint
                     } else {
                         // Older archives saved only an offset. Recover model and cumulative counters once when
                         // that particular log resumes, then discard usage already held in the archive.
-                        guard read(file, provider: provider, cursor: &cursor, through: settled.offset) else { continue }
+                        guard read(source, provider: provider, cursor: &cursor, through: settled.offset) else { continue }
                         cursor = cursor.continuation
                     }
                 }
                 // A log that shrank was rewritten, and its content is read again. Keeping its earlier records would
                 // count what the rewrite kept twice.
-                if UInt64(size) < cursor.offset { cursor = LedgerCursor(session: cursor.session, account: account) }
-                guard UInt64(size) > cursor.offset, read(file, provider: provider, cursor: &cursor, events: collect, claim: claim) else { continue }
+                if length < cursor.offset { cursor = LedgerCursor(session: cursor.session, account: account) }
+                guard length > cursor.offset, read(source, provider: provider, cursor: &cursor, events: collect, claim: claim) else { continue }
                 active.cursors[key] = cursor
                 activeChanged = true
             }
@@ -202,7 +218,7 @@ public final class UsageHistory: @unchecked Sendable {
                 let known = settledFirst ? settled : active.cursors[key]?.offset
                 guard let known, known > 0 else { continue }
                 var replay = LedgerCursor(session: Self.session(of: file, provider: .claude), account: account)
-                if read(file, provider: .claude, cursor: &replay, through: known,
+                if read(.file(file), provider: .claude, cursor: &replay, through: known,
                         claim: { [unowned self] in self.claim($0, log: key, day: day, settled: settledFirst) }), !settledFirst {
                     replayed.insert(key)
                 }
@@ -257,7 +273,8 @@ public final class UsageHistory: @unchecked Sendable {
             return []
         }
         var files: [(URL, Int, Date)] = []
-        for case let file as URL in enumerator where file.pathExtension == "jsonl" {
+        // Codex compresses older logs with zstd, as `rollout-….jsonl.zst`.
+        for case let file as URL in enumerator where file.pathExtension == "jsonl" || file.lastPathComponent.hasSuffix(".jsonl.zst") {
             guard let values = try? file.resourceValues(forKeys: Set(keys)), values.isRegularFile == true,
                   let modified = values.contentModificationDate, modified >= since,
                   let size = values.fileSize else { continue }
@@ -268,12 +285,78 @@ public final class UsageHistory: @unchecked Sendable {
         return files.sorted { !$0.0.path.contains("/subagents/") && $1.0.path.contains("/subagents/") }
     }
 
+    /// A log's lines: the file itself, or a compressed log's lines decompressed in memory.
+    private enum LogSource {
+        case file(URL)
+        case data(Data)
+
+        /// The length of a decompressed log; nil for a file, whose size the listing gives.
+        var length: UInt64? {
+            if case .data(let data) = self { return UInt64(data.count) }
+            return nil
+        }
+    }
+
+    /// The lines of a log Codex compressed with zstd, which macOS cannot read by itself: the `zstd` tool decompresses
+    /// it when installed, as with Homebrew. Nil without the tool, or for a log over 512 MB once decompressed.
+    static func decompressed(_ file: URL) -> Data? {
+        guard let tool = ["/opt/homebrew/bin/zstd", "/usr/local/bin/zstd"].first(where: FileManager.default.isExecutableFile(atPath:))
+        else { return nil }
+        let process = Process()
+        let pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = ["-dcq", "--", file.path]
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return nil }
+        var data = Data()
+        while true {
+            let chunk = pipe.fileHandleForReading.availableData
+            if chunk.isEmpty { break }
+            data.append(chunk)
+            if data.count > 512 << 20 {
+                process.terminate()
+                process.waitUntilExit()
+                return nil
+            }
+        }
+        process.waitUntilExit()
+        return process.terminationStatus == 0 ? data : nil
+    }
+
+    /// Whether a Codex log's session began within the kept history, from the date in its name. Compression gives a
+    /// log a new modification date, so an old session's log can look recent.
+    static func withinHistory(_ file: URL, now: Date) -> Bool {
+        let name = file.lastPathComponent
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withFullDate]
+        guard let range = name.range(of: #"\d{4}-\d{2}-\d{2}"#, options: .regularExpression),
+              let day = formatter.date(from: String(name[range])) else { return true }
+        return day >= now.addingTimeInterval(-Double(keptDays + 1) * 86_400)
+    }
+
     /// Reads from the cursor's offset to the end in 8 MB chunks. A line cut by a chunk is read again with the next.
     /// Returns true when the cursor moved.
-    private func read(_ file: URL, provider: AgentProvider, cursor: inout LedgerCursor, through limit: UInt64? = nil,
+    private func read(_ source: LogSource, provider: AgentProvider, cursor: inout LedgerCursor, through limit: UInt64? = nil,
                       events: ((UsageEvent) -> Void)? = nil, claim: ((String) -> Bool)? = nil) -> Bool {
-        guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
-        defer { try? handle.close() }
+        let fetch: (UInt64, Int) -> Data?
+        var handle: FileHandle?
+        switch source {
+        case .file(let file):
+            guard let opened = try? FileHandle(forReadingFrom: file) else { return false }
+            handle = opened
+            fetch = { start, count in
+                guard (try? opened.seek(toOffset: start)) != nil else { return nil }
+                return try? opened.read(upToCount: count)
+            }
+        case .data(let data):
+            fetch = { start, count in
+                guard start < UInt64(data.count) else { return Data() }
+                let lower = data.startIndex + Int(start)
+                return data.subdata(in: lower..<min(data.endIndex, lower + count))
+            }
+        }
+        defer { try? handle?.close() }
         let chunkSize = 8 << 20
         let initial = cursor
         var more = true
@@ -283,8 +366,7 @@ public final class UsageHistory: @unchecked Sendable {
                 let start = cursor.offset
                 if let limit, start >= limit { return false }
                 let count = limit.map { Int(min(UInt64(chunkSize), $0 - start)) } ?? chunkSize
-                guard (try? handle.seek(toOffset: start)) != nil,
-                      let chunk = try? handle.read(upToCount: count), !chunk.isEmpty else { return false }
+                guard let chunk = fetch(start, count), !chunk.isEmpty else { return false }
                 UsageLedger.read(chunk, provider: provider, cursor: &cursor, events: events, claim: claim)
                 guard chunk.count == chunkSize else { return false }
                 // A single line longer than a chunk holds output, not usage, and is skipped.

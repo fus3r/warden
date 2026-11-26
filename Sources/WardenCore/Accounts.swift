@@ -21,9 +21,17 @@ public struct AgentAccount: Hashable, Identifiable, Sendable {
         folder.appendingPathComponent(provider == .claude ? "projects" : "sessions", isDirectory: true)
     }
 
-    /// Pins the CLI to this account, including when Warden inherited another account's environment.
-    public var environment: [String: String] {
-        return [provider == .claude ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME": folder.path]
+    /// The environment that pins the CLI to this account, from the one Warden inherited, which may name another account.
+    /// Claude Code keeps a separate sign-in for any folder that CLAUDE_CONFIG_DIR names, even `~/.claude`, so the
+    /// default Claude account runs without it: naming its folder reads as signed out and returns no limits.
+    public func environment(from inherited: [String: String]) -> [String: String] {
+        var environment = inherited
+        if provider == .claude, name == nil {
+            environment.removeValue(forKey: "CLAUDE_CONFIG_DIR")
+        } else {
+            environment[provider == .claude ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME"] = folder.path
+        }
+        return environment
     }
 
     /// "work" for `~/.claude-work` or `~/.codex_work`, and the folder's own name for any other folder.

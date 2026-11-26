@@ -109,8 +109,8 @@ final class QuotaLedgerTests: XCTestCase {
                                     readAt: date("08:31:00"))
         XCTAssertEqual(summary.current["Codex-primary"]?.sessions, ["t1": 2])
         XCTAssertEqual(summary.current["Codex-spark-primary"]?.sessions, ["t2": 4])
-        // Codex models have no bundled price, so the rise is split without an API value.
-        XCTAssertNil(summary.exchange(window: "Codex-primary").current)
+        // Codex models carry their API list price, so the split has an API value.
+        XCTAssertNotNil(summary.exchange(window: "Codex-primary").current)
     }
 
     func testTheLedgerKeepsItsStateAcrossRelaunches() {
@@ -169,7 +169,8 @@ final class QuotaLedgerTests: XCTestCase {
         XCTAssertTrue(summary.finished.isEmpty)
     }
 
-    /// A single low reading is an idle session's old answer; a drop that holds for ten minutes restarts the window.
+    /// A single low reading is an idle session's old answer; a drop that holds for ten minutes restarts the window
+    /// from the lower value. With the same reset, it is a reset inside the window, and one period holds both parts.
     func testOnlyALastingDropRestartsAWindow() throws {
         let ledger = QuotaLedger(directory: directory(), calendar: utc)
         _ = ledger.update(events: [use("s1", "/tmp/app", at: "07:30:00")], readings: [fiveHour(80, at: "08:00:00")],
@@ -178,8 +179,11 @@ final class QuotaLedgerTests: XCTestCase {
         XCTAssertTrue(summary.finished.isEmpty)
         summary = ledger.update(events: [use("s2", "/tmp/site", at: "08:12:00")],
                                 readings: [fiveHour(5, at: "08:10:00"), fiveHour(40, at: "08:30:00")], readAt: date("08:31:00"))
-        XCTAssertEqual(summary.finished.first?.percent, 80)
-        XCTAssertEqual(summary.current["Claude-five_hour"]?.sessions["s2"] ?? 0, 35, accuracy: 1e-9)
+        XCTAssertTrue(summary.finished.isEmpty)
+        let period = try XCTUnwrap(summary.current["Claude-five_hour"])
+        XCTAssertEqual(period.percent, 80)
+        XCTAssertEqual(period.sessions["s2"] ?? 0, 35, accuracy: 1e-9)
+        XCTAssertEqual(period.attributed + period.unexplained, 80 + 35, accuracy: 1e-9)
     }
 
     /// Lines read again, as after a crash that lost the logs' read positions, do not weigh twice.

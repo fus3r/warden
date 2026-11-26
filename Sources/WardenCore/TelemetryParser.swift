@@ -311,7 +311,17 @@ public enum TelemetryParser {
             result.contextPercent = status.contextPercent ?? result.contextPercent
             if status.contextPercent != nil { result.contextEvidence = .provider }
             result.totalTokens = status.totalTokens ?? result.totalTokens
-            result.windows = status.windows.isEmpty ? result.windows : status.windows
+            if !status.windows.isEmpty {
+                // A status line repeats the limits of its session's last answered request, and Claude Code runs it again
+                // for an idle session with those old values. A reading is only as recent as that request, so a stale one
+                // loses to fresh readings instead of looking like a drop.
+                result.windows = status.windows.map { window in
+                    guard let asked = session.lastRequestAt, asked < window.observedAt else { return window }
+                    var window = window
+                    window.observedAt = asked
+                    return window
+                }
+            }
             if let name = status.sessionName, !name.isEmpty { result.title = name }
             result.host = status.host ?? result.host
             result.account = status.account ?? result.account

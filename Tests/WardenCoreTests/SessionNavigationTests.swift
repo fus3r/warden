@@ -105,6 +105,11 @@ final class SessionNavigationTests: XCTestCase {
              account: AgentAccount(provider: .codex, folder: URL(fileURLWithPath: "/Users/me/.codex"), name: nil)))
         XCTAssertTrue(codexCommand.hasSuffix("'resume' '\(id)'"))
         XCTAssertTrue(codexCommand.contains("CODEX_HOME=/Users/me/.codex"))
+        // The default Claude account resumes without CLAUDE_CONFIG_DIR, which Claude Code would read as another sign-in.
+        let own = AgentSession(id: id, provider: .claude, surface: "Terminal", cwd: "/project", updatedAt: Date())
+        let ownCommand = try XCTUnwrap(SessionNavigation.command(for: own, executable: executable,
+             account: AgentAccount(provider: .claude, folder: URL(fileURLWithPath: "/Users/me/.claude"), name: nil)))
+        XCTAssertTrue(ownCommand.contains("'/usr/bin/env' '-u' 'CLAUDE_CONFIG_DIR' '/usr/local/bin/claude' '--resume'"), ownCommand)
     }
 
     func testResumeCommandPreservesPathsThroughAppleScriptAndTheShell() throws {
@@ -115,8 +120,9 @@ final class SessionNavigationTests: XCTestCase {
         let executable = folder.appendingPathComponent("fake cli")
         try "#!/bin/sh\nprintf '%s\\n' \"$PWD\" \"$CLAUDE_CONFIG_DIR\" \"$@\"\n".write(to: executable, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
-        let account = AgentAccount(provider: .claude, folder: folder.appendingPathComponent("account's folder"), name: nil)
-        let session = AgentSession(id: id, provider: .claude, surface: "Terminal", cwd: folder.path, updatedAt: Date())
+        let account = AgentAccount(provider: .claude, folder: folder.appendingPathComponent("account's folder"), name: "work")
+        var session = AgentSession(id: id, provider: .claude, surface: "Terminal", cwd: folder.path, updatedAt: Date())
+        session.account = "work"
         let command = try XCTUnwrap(SessionNavigation.command(for: session, executable: executable, account: account))
         var error: NSDictionary?
         let script = NSAppleScript(source: "return \(SessionNavigation.appleScriptLiteral(command))")

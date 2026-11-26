@@ -53,12 +53,22 @@ public struct UsageEvent: Codable, Equatable {
     }
 
     /// How much of a limit this use likely took compared with other use at the same time: its price at API list
-    /// prices, or a stand-in price for a model without one. Only the ratio between uses matters.
+    /// prices, or a stand-in price for a model without one, times how its plan meters that model. Only the ratio
+    /// between uses matters.
     var weight: Double {
-        if let price = Pricing.price(for: model) { return price.cost(of: usage) }
+        if let price = Pricing.price(for: model) { return price.cost(of: usage) * Self.metering(model) }
         let standIn = provider == .claude ? ModelPrice.claude(5, 25)
             : ModelPrice(input: 1.25, output: 10, cacheWrite: 1.25, cacheWriteHour: 1.25, cacheRead: 0.125)
-        return standIn.cost(of: usage)
+        return standIn.cost(of: usage) * (Pricing.variant(of: model).fast ? 2 : 1) * Self.metering(model)
+    }
+
+    /// How a plan meters a model per list-price dollar, compared with its other models. Codex follows its rate card,
+    /// which is 25 credits per list-price dollar for every model. Claude meters Claude Fable 5.2 about 2.9 times as
+    /// fast as Claude Opus 5.5 (90% interval 2.2 to 4.0), as fitted to 63 five-hour windows of one account from
+    /// Oct 31 to Nov 26, 2026; other Claude models are too rare there to tell.
+    static func metering(_ model: String) -> Double {
+        let id = Pricing.variant(of: model).id
+        return id == "claude-fable-5-2" || id.hasPrefix("claude-fable-5-2-") ? 2.9 : 1
     }
 }
 
@@ -157,6 +167,9 @@ public final class QuotaLedger: @unchecked Sendable {
         /// let go. Optional, as files from before they existed must still decode.
         var startedAt: Date?
         var trimmed: [String: Date]?
+        /// Repeats of a finished window were removed. Optional, as files from before it must still decode, and older
+        /// versions of Warden still read the file.
+        var dedupedResets: Bool?
     }
 
     /// Readings wait this long past their time for log lines written at the same moment.
@@ -357,6 +370,13 @@ public final class QuotaLedger: @unchecked Sendable {
                     continue
                 }
                 if mark.starts {
+                    // A drop that keeps the window's reset is a reset inside the window, as Anthropic's free full reset
+                    // of Nov 24, 2026: the window goes on from the lower value, and both parts count toward one period.
+                    if mark.resetsAt != nil, UsageWindow.sameReset(mark.resetsAt, tracker.period.resetsAt) {
+                        tracker.baseTime = mark.at
+                        tracker.basePercent = mark.percent
+                        continue
+                    }
                     finish(&tracker.period)
                     tracker.period = QuotaPeriod(window: id, resetsAt: mark.resetsAt, percent: mark.percent)
                     tracker.baseTime = mark.at
@@ -415,6 +435,18 @@ public final class QuotaLedger: @unchecked Sendable {
     private func finish(_ period: inout QuotaPeriod) {
         guard period.percent > 0 || period.attributed > 0 else { return }
         period.sessions = [:]
+        // One window, one period. A window followed from before Warden kept a reset inside it as one period continues
+        // the period already recorded for the same reset.
+        if period.resetsAt != nil, let index = state.finished.lastIndex(where: {
+            $0.window == period.window && UsageWindow.sameReset($0.resetsAt, period.resetsAt)
+        }) {
+            state.finished[index].percent = max(state.finished[index].percent, period.percent)
+            state.finished[index].projects.merge(period.projects, uniquingKeysWith: +)
+            state.finished[index].unexplained += period.unexplained
+            state.finished[index].dollars += period.dollars
+            state.finished[index].pricedPoints += period.pricedPoints
+            return
+        }
         state.finished.append(period)
     }
 
@@ -454,6 +486,22 @@ public final class QuotaLedger: @unchecked Sendable {
         loaded = true
         if let data = try? Data(contentsOf: file), let stored = try? JSONDecoder().decode(State.self, from: data), stored.version == 1 {
             state = stored
+            if state.dedupedResets != true {
+                // Before, an idle session's status line could repeat an old reading under a fresh time, and a drop
+                // to it that held for ten minutes started the window again. Each repeat of a reset already finished
+                // was such a restart, so the first period of each reset is the one kept.
+                var kept: [QuotaPeriod] = []
+                for period in state.finished where !kept.contains(where: {
+                    $0.window == period.window && period.resetsAt != nil && UsageWindow.sameReset($0.resetsAt, period.resetsAt)
+                }) {
+                    kept.append(period)
+                }
+                state.finished = kept
+                state.dedupedResets = true
+                changed = true
+            }
+        } else {
+            state.dedupedResets = true
         }
     }
 }

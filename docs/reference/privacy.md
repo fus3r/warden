@@ -29,7 +29,7 @@ For Antigravity, Warden reads no session logs during scans. When a turn stops, t
 
 The SSH collector uses the same head/tail sizes, widens unresolved tails to at most 8 MB, and caches unchanged files. It sends at most 84 logs in a 2 MB snapshot. Message text, tool arguments/results and unknown payload fields are removed on the remote host before transmission. Session titles and project paths are metadata and do cross SSH. See [Remote agents over SSH](../guide/remote-ssh.md) for observation limits.
 
-Usage history initially reads logs changed in the last five weeks. Later reads consume only added lines, once a minute and when the menu opens. Saved checkpoints preserve model and cumulative counts so resumed logs are not counted again. Forked Claude replies are deduplicated by hash.
+Usage history initially reads logs changed in the last five weeks. A Codex log compressed with zstd is decompressed in memory once, with the `zstd` tool when installed, only for a session from the last 90 days whose lines were not already counted, and at most 512 MB. Later reads consume only added lines, once a minute and when the menu opens. Saved checkpoints preserve model and cumulative counts so resumed logs are not counted again. Forked Claude replies are deduplicated by hash.
 
 ## Data locations
 

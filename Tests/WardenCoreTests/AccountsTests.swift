@@ -4,14 +4,14 @@ import XCTest
 final class AccountsTests: XCTestCase {
     func testDefaultAccountsOverrideInheritedAlternativeFolders() {
         let home = URL(fileURLWithPath: "/tmp/warden-accounts")
-        let inherited = ["CLAUDE_CONFIG_DIR": "/tmp/other-claude", "CODEX_HOME": "/tmp/other-codex"]
-        for (provider, folder, key) in [(AgentProvider.claude, ".claude", "CLAUDE_CONFIG_DIR"),
-                                        (.codex, ".codex", "CODEX_HOME")] {
-            let account = AgentAccount(provider: provider, folder: home.appendingPathComponent(folder), name: nil)
-            let environment = inherited.merging(account.environment) { $1 }
-            XCTAssertEqual(environment[key], account.folder.path,
-                           "The CLI must read the selected default account even when Warden inherits another folder.")
-        }
+        let inherited = ["CLAUDE_CONFIG_DIR": "/tmp/other-claude", "CODEX_HOME": "/tmp/other-codex", "PATH": "/usr/bin"]
+        let claude = AgentAccount(provider: .claude, folder: home.appendingPathComponent(".claude"), name: nil)
+        let codex = AgentAccount(provider: .codex, folder: home.appendingPathComponent(".codex"), name: nil)
+        // The CLI must read the selected default account even when Warden inherits another folder. Claude Code reads
+        // any folder CLAUDE_CONFIG_DIR names, ~/.claude too, as another sign-in, so its default runs without the variable.
+        XCTAssertNil(claude.environment(from: inherited)["CLAUDE_CONFIG_DIR"])
+        XCTAssertEqual(codex.environment(from: inherited)["CODEX_HOME"], codex.folder.path)
+        XCTAssertEqual(claude.environment(from: inherited)["PATH"], "/usr/bin")
     }
 
     func testOtherAccountsAreFoundBesideTheDefaultFolders() throws {
@@ -26,7 +26,7 @@ final class AccountsTests: XCTestCase {
         let accounts = Accounts.discover(home: home, added: [added])
         XCTAssertEqual(accounts.map(\.provider), [.claude, .codex, .codex, .claude])
         XCTAssertEqual(accounts.map(\.name), [nil, nil, "acme-codex", "work"])
-        XCTAssertEqual(accounts.last?.environment, ["CLAUDE_CONFIG_DIR": home.appendingPathComponent(".claude-work").standardizedFileURL.path])
+        XCTAssertEqual(accounts.last?.environment(from: [:]), ["CLAUDE_CONFIG_DIR": home.appendingPathComponent(".claude-work").standardizedFileURL.path])
         // A folder removed in Settings stays out.
         XCTAssertEqual(Accounts.discover(home: home, removed: [home.appendingPathComponent(".claude-work").standardizedFileURL.path]).count, 2)
 

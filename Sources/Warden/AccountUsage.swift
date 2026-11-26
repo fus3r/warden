@@ -10,7 +10,7 @@ enum AccountUsage {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let initialize: [String: Any] = ["id": 1, "method": "initialize",
                                          "params": ["clientInfo": ["name": "warden", "title": "Warden", "version": version]]]
-        let result = exchange(codex, arguments: ["app-server"], environment: account.environment, first: initialize,
+        let result = exchange(codex, arguments: ["app-server"], environment: account.environment(from: ProcessInfo.processInfo.environment), first: initialize,
                               timeout: timeout) { message in
             switch message["id"] as? Int {
             case 1: return .send([["method": "initialized"],
@@ -37,7 +37,7 @@ enum AccountUsage {
         }
         let arguments = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                          "--safe-mode", "--no-session-persistence"]
-        let result = exchange(claude, arguments: arguments, environment: account.environment,
+        let result = exchange(claude, arguments: arguments, environment: account.environment(from: ProcessInfo.processInfo.environment),
                               first: control("1", ["subtype": "initialize"]), timeout: timeout) { message in
             guard message["type"] as? String == "control_response",
                   let response = message["response"] as? [String: Any] else { return .wait }
@@ -96,7 +96,7 @@ enum AccountUsage {
     /// Claude Code's own list of live and background sessions, the supported way to read their state.
     static func claudeAgents(account: AgentAccount, timeout: TimeInterval = 3) -> [AgentViewEntry]? {
         guard let claude = executable("claude"),
-              let data = output(of: claude, arguments: ["agents", "--json"], environment: account.environment,
+              let data = output(of: claude, arguments: ["agents", "--json"], environment: account.environment(from: ProcessInfo.processInfo.environment),
                                 timeout: timeout) else { return nil }
         return ClaudeAgentView.entries(data)
     }
@@ -108,7 +108,7 @@ enum AccountUsage {
         let pipe = Pipe()
         process.executableURL = executable
         process.arguments = arguments
-        process.environment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
+        process.environment = environment
         process.currentDirectoryURL = workingFolder
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
@@ -145,7 +145,7 @@ enum AccountUsage {
     }
 
     /// Exchanges JSON lines with a CLI until `next` finishes. Blocks up to `timeout`, then ends the process.
-    /// `environment` points the CLI at another account.
+    /// `environment` is the CLI's whole environment, pinned to the account it reads.
     private static func exchange(_ executable: URL, arguments: [String], environment: [String: String],
                                  first: [String: Any], timeout: TimeInterval,
                                  next: @escaping ([String: Any]) -> Step) -> [String: Any]? {
@@ -154,7 +154,7 @@ enum AccountUsage {
         let output = Pipe()
         process.executableURL = executable
         process.arguments = arguments
-        process.environment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
+        process.environment = environment
         process.currentDirectoryURL = workingFolder
         process.standardInput = input
         process.standardOutput = output

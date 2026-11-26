@@ -59,8 +59,10 @@ public enum SessionNavigation {
             guard UUID(uuidString: session.id) != nil else { return nil }
             arguments = session.provider == .claude ? ["--resume", session.id] : ["resume", session.id]
         }
-        let variable = session.provider == .claude ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME"
-        let words = ["/usr/bin/env", "\(variable)=\(account.folder.path)", executable.path] + arguments
+        // The default Claude account runs without CLAUDE_CONFIG_DIR, which Claude Code would read as another sign-in.
+        let pin = session.provider == .claude && account.name == nil ? ["-u", "CLAUDE_CONFIG_DIR"]
+            : ["\(session.provider == .claude ? "CLAUDE_CONFIG_DIR" : "CODEX_HOME")=\(account.folder.path)"]
+        let words = ["/usr/bin/env"] + pin + [executable.path] + arguments
         let invocation = words.map(shellQuote).joined(separator: " ")
         return session.cwd.isEmpty ? invocation : "cd -- \(shellQuote(session.cwd)) && \(invocation)"
     }

@@ -4,6 +4,11 @@
 
 - Follow Antigravity sessions after connecting it in Settings: the CLI's status line reports context, plan limits per model group and approvals waiting, and hooks report turns in the CLI and the Antigravity app. Warden never runs `agy` or contacts Google.
 - Resume an ended Antigravity CLI conversation in a new Terminal tab.
+- Read Claude limits again every ten minutes, including the Fable limit. Since Claude Code keeps a separate sign-in for a folder named in `CLAUDE_CONFIG_DIR`, the default account now runs without it, which also fixes resuming its sessions.
+- Stop idle sessions' status lines from starting a limit window again: a reading is dated by its session's last answered request, a reset inside a window keeps one period, and repeats of past weeks are removed once.
+- Price Claude Fable 5.2, Sonnet 5.5 and Haiku 5.5 and OpenAI's current models, so Codex use has an API value.
+- Count Codex and Claude Fast mode apart at twice the price, leave Codex auto-review out of plan limits, and weigh Claude Fable 5.2 as the plan meters it.
+- Read compressed Codex logs with the `zstd` tool when it is installed.
 
 ## 0.4.0 beta (build 14)
 

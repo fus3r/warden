@@ -87,6 +87,12 @@ public struct LedgerCursor: Codable, Equatable {
     var awaitsOwnTurn: Bool?
     /// When an older fork began: the lines it copied from its parent carry this time, its own turns a later one.
     var forkedAt: Date?
+    /// The Codex thread runs in Fast mode, which its settings name the "priority" service tier. Optional, as saved
+    /// cursors from before it must still decode.
+    var fast: Bool?
+
+    /// The model use counts under: Fast mode costs twice as much, so it is kept apart, as "gpt-6.2-sol[fast]".
+    var usedModel: String { (model ?? "unknown") + (fast == true ? "[fast]" : "") }
 
     public init(session: String? = nil, account: String? = nil) {
         self.session = session
@@ -121,7 +127,7 @@ public enum UsageLedger {
     private static let claudeMarkers = [#""role":"assistant""#]
     private static let codexMarkers = [#""type":"token_usage_record""#, #""type":"token_count""#,
                                        #""type":"turn_context""#, #""type":"session_meta""#, #""type":"task_started""#,
-                                       #""type":"turn_started""#]
+                                       #""type":"turn_started""#, #""type":"thread_settings_applied""#]
 
     /// `data` holds the file's bytes from `cursor.offset`. Returns true when usage changed. `events` receives each
     /// use with its time, as quota changes are split among the uses that caused them. `claim` is asked once per
@@ -182,6 +188,8 @@ public enum UsageLedger {
                                 cacheWrite: max(0, int(usage["cache_creation_input_tokens"]) - hour), cacheWriteHour: hour,
                                 cacheRead: int(usage["cache_read_input_tokens"]), output: int(usage["output_tokens"]), requests: 1)
         let reply = id + ":" + (object["requestId"] as? String ?? "")
+        // A reply in Fast mode costs twice the standard price; Claude Code records the speed with its usage.
+        let counted = usage["speed"] as? String == "fast" ? model + "[fast]" : model
         var added = tokens
         if reply == cursor.lastReply, let previous = cursor.lastReplyUsage {
             // The entry with the most tokens counts, as the output grows while a reply streams. Only the growth belongs
@@ -194,8 +202,8 @@ public enum UsageLedger {
         }
         cursor.lastReply = reply
         cursor.lastReplyUsage = tokens
-        cursor.lastReplyRecord = cursor.add(added, provider: .claude, day: day, model: model)
-        emit(added, at: date, provider: .claude, model: model, cursor: cursor, to: events)
+        cursor.lastReplyRecord = cursor.add(added, provider: .claude, day: day, model: counted)
+        emit(added, at: date, provider: .claude, model: counted, cursor: cursor, to: events)
         return true
     }
 
@@ -223,14 +231,19 @@ public enum UsageLedger {
             // A copied turn start carries the fork's own start time; the fork's first turn begins after it.
             if let forked = cursor.forkedAt, let date, date <= forked { break }
             cursor.awaitsOwnTurn = nil
+        case "event_msg" where payload["type"] as? String == "thread_settings_applied":
+            // Fast mode can be turned on and off within a session; use counts at the tier in force when it happened.
+            if let tier = (payload["thread_settings"] as? [String: Any])?["service_tier"] as? String {
+                cursor.fast = tier == "priority" ? true : nil
+            }
         case "token_usage_record":
             guard let usage = payload["usage"] as? [String: Any], let day, let date else { return false }
             // A fork may copy its parent's records; those belong to the parent's log.
             if let thread = payload["thread_id"] as? String, let own = cursor.thread, thread != own { return false }
             cursor.usesResponseRecords = true
             let tokens = codexTokens(usage, requests: 1)
-            _ = cursor.add(tokens, provider: .codex, day: day, model: cursor.model ?? "unknown")
-            emit(tokens, at: date, provider: .codex, model: cursor.model ?? "unknown", cursor: cursor, to: events)
+            _ = cursor.add(tokens, provider: .codex, day: day, model: cursor.usedModel)
+            emit(tokens, at: date, provider: .codex, model: cursor.usedModel, cursor: cursor, to: events)
             return true
         case "event_msg" where payload["type"] as? String == "token_count" && !cursor.usesResponseRecords:
             // Before response records, the growth of the running total is the usage.
@@ -244,8 +257,8 @@ public enum UsageLedger {
             var delta = now.total >= before.total ? now - before : now
             guard delta.total > 0 else { return false }
             delta.requests = 1
-            _ = cursor.add(delta, provider: .codex, day: day, model: cursor.model ?? "unknown")
-            emit(delta, at: date, provider: .codex, model: cursor.model ?? "unknown", cursor: cursor, to: events)
+            _ = cursor.add(delta, provider: .codex, day: day, model: cursor.usedModel)
+            emit(delta, at: date, provider: .codex, model: cursor.usedModel, cursor: cursor, to: events)
             return true
         default:
             break
