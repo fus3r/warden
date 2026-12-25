@@ -49,8 +49,8 @@ The split by project and the API prices are estimates, and Warden labels them as
 
 ## Install
 
-1. Open [Warden.dmg](https://github.com/fus3r/warden/releases/latest/download/Warden.dmg) and drag Warden into Applications.
-2. Open it. macOS says it cannot check the app, because this beta is not notarized by Apple. Click **Done**, then open **System Settings › Privacy & Security** and click **Open Anyway**.
+1. Open [Warden.dmg](https://github.com/fus3r/warden/releases/latest/download/Warden.dmg) and drag Warden into Applications. If no window opens, click **Warden** in the Finder sidebar.
+2. Open it. macOS says **“Warden” Not Opened**, because this beta is not notarized by Apple. Click **Done**, not the highlighted **Move to Trash**, then open **System Settings › Privacy & Security** and click **Open Anyway**.
 3. Look for the lantern in the menu bar. Your recent Claude Code and Codex sessions are already there, and a short guide shows the rest.
 
 Exact context and answers for Claude Code, and everything for Antigravity, need **Connect** in Settings. Warden shows what it will add to their settings files, keeps a backup, and **Disconnect** takes it out again.

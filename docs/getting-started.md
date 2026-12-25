@@ -5,14 +5,14 @@ Install the app, open the lantern menu, and follow the built-in guide. Warden re
 ## Install on your Mac
 
 1. Download [**Warden.dmg**](https://github.com/fus3r/warden/releases/latest/download/Warden.dmg).
-2. Open it and drag **Warden** into **Applications**.
+2. Open it and drag **Warden** into **Applications**. If no window opens, click **Warden** in the Finder sidebar.
 3. Open Warden. Look for the lantern in your menu bar.
 
 Drag it there before connecting anything: Warden cannot add its hooks while it runs from the disk image. The [release](https://github.com/fus3r/warden/releases/latest) also has a ZIP. Both contain the app and its train-guard runtime. No Python, Xcode, or personal server is needed.
 
 ### First launch of this beta
 
-This beta is not notarized by Apple, so macOS does not open it the first time and says it could not verify the app. Click **Done**, not **Move to Trash**. Then go to **System Settings → Privacy & Security**, scroll down to the message about Warden, choose **Open Anyway**, and confirm with your password. [Apple describes the same steps](https://support.apple.com/102445). You do this once for each version you download.
+This beta is not notarized by Apple, so the first time macOS says **“Warden” Not Opened** and that it could not verify the app. Click **Done**, not the highlighted **Move to Trash**. Then go to **System Settings → Privacy & Security**, scroll down to the message about Warden, choose **Open Anyway**, and confirm with your password. [Apple describes the same steps](https://support.apple.com/102445). You do this once for each version you download.
 
 Do not disable Gatekeeper or remove quarantine in Terminal. If macOS says the app is damaged or will damage your computer, stop installing and [report the message](https://github.com/fus3r/warden/issues).
 
