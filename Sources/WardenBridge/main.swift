@@ -165,6 +165,9 @@ if mode == "claude-status" {
          in: WardenPaths.eventDirectory)
 } else if mode == "claude-event", !safeID.isEmpty {
     let name = object["hook_event_name"] as? String ?? ""
+    // Nobody can answer a script's request, so waiting for Warden would only hold the script up.
+    if name == "PermissionRequest",
+       ClaudeHookEvent.isUnattended(ProcessDetails.arguments(of: ProcessDetails.agentAncestor(of: getppid())) ?? []) { exit(0) }
     guard let kind = ClaudeHookEvent.kind(event: name, notification: object["notification_type"] as? String,
                                            lastMessage: object["last_assistant_message"] as? String) else { exit(0) }
     let detail: String?

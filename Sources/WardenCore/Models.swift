@@ -474,6 +474,16 @@ public enum PromptAdvice {
 
 /// Maps a Claude Code hook event to the state Warden records. Returns nil for events that change nothing.
 public enum ClaudeHookEvent {
+    /// Whether nobody can answer the permission requests of a run started with these arguments: `claude -p` and Agent
+    /// SDK programs, unless they answer requests themselves. Claude Code refuses such a call once its hooks end.
+    public static func isUnattended(_ arguments: [String]) -> Bool {
+        guard arguments.contains(where: { $0 == "-p" || $0 == "--print" || $0.hasPrefix("--input-format") }) else { return false }
+        let asksProgram = arguments.contains { $0.hasPrefix("--permission-prompt-tool") }
+        let refusesAll = arguments.contains("--permission-prompts=none")
+            || zip(arguments, arguments.dropFirst()).contains { $0 == "--permission-prompts" && $1 == "none" }
+        return !asksProgram || refusesAll
+    }
+
     public static func kind(event: String, notification: String? = nil, lastMessage: String? = nil) -> String? {
         switch event {
         case "UserPromptSubmit": return "working"

@@ -282,6 +282,17 @@ final class TelemetryParserTests: XCTestCase {
         XCTAssertEqual(ClaudeHookEvent.kind(event: "SessionEnd"), "ended")
     }
 
+    func testOnlyRunsWithNobodyToAskAreUnattended() {
+        XCTAssertTrue(ClaudeHookEvent.isUnattended(["claude", "-p", "Find new posts", "--allowedTools", "WebSearch"]))
+        XCTAssertFalse(ClaudeHookEvent.isUnattended(["claude", "Explain what claude -p does", "--model", "opus"]))
+        // The Agent SDK's options, then those of a program that answers requests, such as VS Code or Claude Desktop.
+        let sdk = ["claude", "--output-format", "stream-json", "--verbose", "--input-format", "stream-json"]
+        XCTAssertTrue(ClaudeHookEvent.isUnattended(sdk))
+        XCTAssertFalse(ClaudeHookEvent.isUnattended(sdk + ["--permission-prompt-tool=stdio"]))
+        XCTAssertFalse(ClaudeHookEvent.isUnattended(sdk + ["--permission-prompt-tool", "mcp__approvals__ask"]))
+        XCTAssertTrue(ClaudeHookEvent.isUnattended(sdk + ["--permission-prompt-tool=stdio", "--permission-prompts", "none"]))
+    }
+
     func testCodexIndexKeepsLatestThreadName() {
         let data = Data("""
         ount":3}

@@ -22,6 +22,8 @@ Warden never answers on its own. The [interactive guide](../getting-started.md#f
 
 If you answer in the terminal, or the hook waits ten minutes without an answer, Warden releases the prompt and withdraws its notification. With Warden closed, the hook returns immediately and the terminal handles the decision.
 
+Warden does not hold requests from a script, such as `claude -p` or an Agent SDK program that does not answer them itself. Claude Code refuses those calls right away, as it does without Warden.
+
 The prompt travels over a local socket restricted to your user. Commands and paths stay in memory. Turn **Answer prompts from Warden** off in **Settings → General** if you want all decisions to stay in the terminal.
 
 ## Codex

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 beta (build 17)
+
+- Stop holding permission requests from scripts. With Warden open, a `claude -p` run that asked for a permission it lacked could wait ten minutes for an answer in Warden. Claude Code now refuses the call right away, as it does without Warden. Programs that answer requests themselves, such as VS Code and Claude Desktop, still share theirs with Warden.
+- Open Settings in the middle of the screen.
+
 ## 0.4.0 beta (build 16)
 
 - Show several limits next to the lantern, each with its name, such as Claude 71% and Codex 10%. A subscription shows its fullest limit, and pointing at the lantern says which one that is. Turn this on in the guide or in Settings, where you can also choose single limits. A limit you chose before stays; the single number for the fullest limit is now **The fullest of all** in that list.
