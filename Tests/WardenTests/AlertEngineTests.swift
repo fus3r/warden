@@ -48,7 +48,8 @@ final class AlertEngineTests: XCTestCase {
 
     func testManualResetReminderPersistsAndStopsAfterRemoval() async throws {
         try await MainActor.run {
-            let suite = "WardenResetTests-" + UUID().uuidString
+            // One name for every run: macOS keeps an empty preferences file for each name it has seen.
+            let suite = "WardenResetTests"
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
             let account = AgentAccount(provider: .claude, folder: URL(fileURLWithPath: "/tmp/reset-claude"), name: nil)

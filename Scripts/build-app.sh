@@ -78,7 +78,8 @@ if [[ "$configuration" == "debug" ]]; then
     plutil -replace CFBundleIdentifier -string com.fus3r.Warden.Preview "$app/Contents/Info.plist"
     plutil -replace CFBundleName -string WardenPreview "$app/Contents/Info.plist"
     plutil -replace LSUIElement -bool NO "$app/Contents/Info.plist"
-    plutil -replace CFBundleURLTypes.0.CFBundleURLSchemes.0 -string warden-preview "$app/Contents/Info.plist"
+    # The whole list: for one entry of a list, plutil -replace inserts, and the preview would open Warden's links too.
+    plutil -replace CFBundleURLTypes.0.CFBundleURLSchemes -json '["warden-preview"]' "$app/Contents/Info.plist"
 fi
 cp "$products/Warden" "$app/Contents/MacOS/Warden"
 cp "$products/WardenBridge" "$app/Contents/Helpers/WardenBridge"
