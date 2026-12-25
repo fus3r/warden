@@ -24,7 +24,8 @@ final class PhoneServer: @unchecked Sendable {
     private var listener: NWListener?
     private var origin = ""
     private var hostHeader = ""
-    private var clients: [ObjectIdentifier: Client] = [:]
+    private var clients: [Int: Client] = [:]
+    private var accepted = 0
     private var devices: [PhoneDevice] = []
     private var pairing: PairingWindow?
     private var state = Data("{}".utf8)
@@ -151,9 +152,10 @@ final class PhoneServer: @unchecked Sendable {
 
     private func accept(_ connection: NWConnection) {
         guard clients.count < Self.maxClients else { return connection.cancel() }
-        let client = Client(connection)
-        let key = ObjectIdentifier(client)
-        clients[key] = client
+        // A number of its own: an address can pass to the next client before the old connection reports its end.
+        accepted += 1
+        let key = accepted
+        clients[key] = Client(connection)
         connection.stateUpdateHandler = { [weak self] state in
             switch state {
             case .ready:
@@ -169,7 +171,7 @@ final class PhoneServer: @unchecked Sendable {
         connection.start(queue: queue)
     }
 
-    private func receive(_ key: ObjectIdentifier) {
+    private func receive(_ key: Int) {
         guard let client = clients[key] else { return }
         client.connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, complete, error in
             guard let self, let client = self.clients[key] else { return }
@@ -179,7 +181,7 @@ final class PhoneServer: @unchecked Sendable {
         }
     }
 
-    private func process(_ key: ObjectIdentifier) {
+    private func process(_ key: Int) {
         guard let client = clients[key], client.held == nil else { return }
         switch HTTPRequest.parse(client.buffer) {
         case .incomplete:
@@ -192,7 +194,7 @@ final class PhoneServer: @unchecked Sendable {
         }
     }
 
-    private func arm(_ key: ObjectIdentifier, seconds: Int) {
+    private func arm(_ key: Int, seconds: Int) {
         guard let client = clients[key] else { return }
         client.timer?.cancel()
         let timer = DispatchSource.makeTimerSource(queue: queue)
@@ -211,19 +213,19 @@ final class PhoneServer: @unchecked Sendable {
         timer.resume()
     }
 
-    private func close(_ key: ObjectIdentifier) {
+    private func close(_ key: Int) {
         clients[key]?.connection.cancel()
         drop(key)
     }
 
-    private func drop(_ key: ObjectIdentifier) {
+    private func drop(_ key: Int) {
         guard let client = clients.removeValue(forKey: key) else { return }
         client.timer?.cancel()
     }
 
     // MARK: Requests
 
-    private func handle(_ request: HTTPRequest, _ key: ObjectIdentifier) {
+    private func handle(_ request: HTTPRequest, _ key: Int) {
         let keepAlive = request.header("connection")?.lowercased() != "close"
         // Another name in the Host header means a request meant for another site, as in DNS rebinding.
         guard request.header("host")?.lowercased() == hostHeader else {
@@ -293,7 +295,7 @@ final class PhoneServer: @unchecked Sendable {
         return device
     }
 
-    private func pair(_ request: HTTPRequest, _ key: ObjectIdentifier) {
+    private func pair(_ request: HTTPRequest, _ key: Int) {
         let body = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
         guard var window = pairing else { return respond(key, .status(403, "Forbidden"), keepAlive: false) }
         let accepted = window.accepts(token: body["token"] as? String, code: body["code"] as? String)
@@ -317,7 +319,7 @@ final class PhoneServer: @unchecked Sendable {
         DispatchQueue.main.async { self.onDevices?(devices) }
     }
 
-    private func respond(_ key: ObjectIdentifier, _ response: Response, keepAlive: Bool) {
+    private func respond(_ key: Int, _ response: Response, keepAlive: Bool) {
         guard let client = clients[key] else { return }
         client.connection.send(content: response.encoded(keepAlive: keepAlive), completion: .contentProcessed { [weak self] error in
             guard let self else { return }

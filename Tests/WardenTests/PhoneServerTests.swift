@@ -47,7 +47,7 @@ final class PhoneServerTests: XCTestCase {
         }
         server.loadDevices(from: PhoneFiles.devicesFile)
         server.publish(Data(#"{"version":1}"#.utf8), version: 1)
-        let port = UInt16.random(in: 49_152...65_535)
+        let port = UInt16.random(in: 20_000...49_151)
         server.start(certificate: certificate, port: port, interface: .loopback, devicesFile: PhoneFiles.devicesFile)
         await fulfillment(of: [ready], timeout: 3)
 
