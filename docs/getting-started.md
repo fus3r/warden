@@ -1,6 +1,6 @@
 # Install Warden
 
-Install the app, open the lantern menu, and follow the built-in guide. Warden requires **macOS 14 or later**, on Apple silicon or Intel.
+Install the app, open the lantern menu, and follow the built-in guide. Warden requires **macOS 14 or later**, on Apple silicon or Intel. Changes are tested on macOS 26 Tahoe and macOS 27 Golden Gate.
 
 ## Install on your Mac
 

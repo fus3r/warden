@@ -14,8 +14,15 @@ concurrency:
 
 jobs:
   app:
-    name: App
-    runs-on: macos-latest
+    name: App (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: macOS 26, image: macos-26 }
+          # GitHub names its macOS 27 image after its Xcode.
+          - { system: macOS 27, image: xcode-27 }
+    runs-on: ${{ matrix.image }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
