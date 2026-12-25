@@ -376,6 +376,9 @@ struct TutorialView: View {
         }
     }
     private func refreshNotifications() {
+        #if DEBUG
+        if DebugSupport.usesFixture { notificationStatus = .notDetermined; return }
+        #endif
         UNUserNotificationCenter.current().getNotificationSettings { value in
             Task { @MainActor in notificationStatus = value.authorizationStatus }
         }

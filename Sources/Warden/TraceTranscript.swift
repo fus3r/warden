@@ -673,6 +673,8 @@ enum TranscriptLinks {
     @MainActor
     static func open(_ url: URL) {
         if url.isFileURL {
+            // A symbolic link can have a document's name and lead to a program.
+            let url = url.resolvingSymlinksInPath()
             var isFolder: ObjCBool = false
             guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) else {
                 NSSound.beep()

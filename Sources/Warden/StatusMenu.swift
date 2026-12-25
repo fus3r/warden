@@ -348,7 +348,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             }
         } else {
             choices.append(("Allow", "checkmark.circle", .allow))
-            if request.canAllowForSession { choices.append(("Allow for This Session", "checkmark.circle.badge.plus", .allowForSession)) }
+            if request.canAllowForSession { choices.append(("Allow for This Session", "clock.badge.checkmark", .allowForSession)) }
             if let rule = request.alwaysRule { choices.append(("Always Allow \(rule)", "checkmark.seal", .allowAlways)) }
             choices.append(("Deny", "xmark.circle", .deny))
         }
@@ -369,6 +369,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
                 item.toolTip = "Codex stops asking for this until the session ends."
             case .deny where request.provider == .codex:
                 item.toolTip = "Codex stops and waits for what to do instead, as “No, and tell Codex what to do differently” does in the terminal."
+            case .allow:
+                // The row above has room for the start of a command only.
+                item.toolTip = [request.tool, request.summary].compactMap { $0 }.joined(separator: ": ")
             default:
                 break
             }

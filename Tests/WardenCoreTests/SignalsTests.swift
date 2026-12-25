@@ -37,7 +37,7 @@ final class SignalsTests: XCTestCase {
         XCTAssertEqual(PromptCache.cause("tools_changed"), "the tools changed")
         // The status line names the long-context variant, as "claude-opus-5-5[1m]" in 2.1.283.
         XCTAssertEqual(Pricing.price(for: "claude-opus-5-5[1m]"), Pricing.price(for: "claude-opus-5-5"))
-        XCTAssertNil(Pricing.price(for: "claude-opus-5-6[1m]"))
+        XCTAssertNil(Pricing.price(for: "claude-opus-5-99[1m]"))
 
         // A status line written before the log's last request describes an older cache: the log decides.
         var older = status

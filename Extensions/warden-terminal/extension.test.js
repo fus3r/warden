@@ -6,6 +6,10 @@ const os = require('node:os');
 const { randomUUID } = require('node:crypto');
 const { listen } = require('./extension');
 
+// Opening or closing a watcher restarts the event stream macOS shares across a process, and events
+// can be lost meanwhile. A VS Code window has one listener; these tests open several, so let it settle.
+const settle = () => new Promise(resolve => setTimeout(resolve, 250));
+
 test('a click selects the owning terminal and window, without typing into either terminal', async () => {
     const folder = await fs.mkdtemp(path.join(os.tmpdir(), 'warden-focus-'));
     const shown = [];
@@ -17,6 +21,7 @@ test('a click selects the owning terminal and window, without typing into either
     const a = listen(window('other project', [101]), folder);
     const b = listen(window('actual host', [202, 303]), folder);
     try {
+        await settle();
         const id = randomUUID();
         const request = path.join(folder, `${id}.json`);
         await fs.writeFile(`${request}.tmp`, JSON.stringify({ ancestors: [999, 303, 404] }));
@@ -40,6 +45,7 @@ test('an unknown process leaves existing terminals alone and does not acknowledg
     const watcher = listen({ window: { terminals: [{ processId: Promise.resolve(101), show() { touched = true; } }] },
         commands: { executeCommand() { touched = true; } } }, folder);
     try {
+        await settle();
         const id = randomUUID();
         const request = path.join(folder, `${id}.json`);
         await fs.writeFile(`${request}.tmp`, JSON.stringify({ ancestors: [999] }));
@@ -64,6 +70,7 @@ test('a lookup reports each candidate tab across windows without focusing or typ
     const a = listen(window(101, '✳ Fix navigation | warden'), folder);
     const b = listen(window(202, '✳ Fix navigation | warden'), folder);
     try {
+        await settle();
         const id = randomUUID();
         const request = path.join(folder, `${id}.json`);
         await fs.writeFile(`${request}.tmp`, JSON.stringify({ terminals: [

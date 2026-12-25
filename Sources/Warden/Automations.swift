@@ -93,10 +93,13 @@ final class Automations: ObservableObject {
           needs-you|limit-reached|quota-available|test) ;;
           *) exit 0 ;;
         esac
+        # An alert can quote an agent. --data-raw sends a text that starts with @ as it is, where -d would send the file
+        # it names, and a title on one line cannot add a header.
+        TITLE=$(printf %s "$WARDEN_TITLE" | tr -d '\\r\\n')
         if [ -n "$WARDEN_PHONE_URL" ]; then
-          curl -s -H "Title: $WARDEN_TITLE" -H "Click: $WARDEN_PHONE_URL" -d "$WARDEN_MESSAGE" "https://ntfy.sh/$TOPIC" >/dev/null
+          curl -s -H "Title: $TITLE" -H "Click: $WARDEN_PHONE_URL" --data-raw "$WARDEN_MESSAGE" "https://ntfy.sh/$TOPIC" >/dev/null
         else
-          curl -s -H "Title: $WARDEN_TITLE" -d "$WARDEN_MESSAGE" "https://ntfy.sh/$TOPIC" >/dev/null
+          curl -s -H "Title: $TITLE" --data-raw "$WARDEN_MESSAGE" "https://ntfy.sh/$TOPIC" >/dev/null
         fi
 
         """

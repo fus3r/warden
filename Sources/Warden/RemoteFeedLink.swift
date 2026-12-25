@@ -33,7 +33,7 @@ final class RemoteFeedLink {
                         guard data.count <= RemoteSSHStream.frameLimit + 4096 else { throw Self.invalidPacket }
                         let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .secondsSince1970
                         let envelope = try decoder.decode(RemoteFeedEnvelope.self, from: data)
-                        if envelope.challenge == challenge, envelope.sequence > sequence, envelope.snapshot.version == 1 {
+                        if envelope.challenge == challenge, envelope.sequence > sequence, envelope.snapshot.isUsable {
                             sequence = envelope.sequence
                             if !Task.isCancelled { snapshot(envelope.snapshot) }
                         }

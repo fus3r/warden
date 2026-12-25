@@ -160,6 +160,12 @@ enum SessionNavigator {
     }
 
     static func runInTerminal(_ command: String) {
+        // Terminal types the command, so in a folder's name a control character would act as a key: one erases the line
+        // and the next runs what follows.
+        guard !command.unicodeScalars.contains(where: { $0.properties.generalCategory == .control }) else {
+            showError("This session's folder has control characters in its name, so Warden does not type it into Terminal.")
+            return
+        }
         let source = """
         tell application "Terminal"
             do script \(SessionNavigation.appleScriptLiteral(command))

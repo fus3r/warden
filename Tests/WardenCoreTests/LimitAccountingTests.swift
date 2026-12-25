@@ -19,11 +19,14 @@ final class LimitAccountingTests: XCTestCase {
             return [price.input, price.cacheWrite, price.cacheWriteHour, price.cacheRead, price.output]
         }
         XCTAssertEqual(try each("claude-fable-5-2"), [8, 10, 16, 0.2, 40])
+        XCTAssertEqual(try each("claude-opus-5-6"), [4, 5, 8, 0.2, 20])
+        XCTAssertEqual(try each("claude-sonnet-5-6"), [2, 2.5, 4, 0.1, 10])
         XCTAssertEqual(try each("claude-sonnet-5-5"), [2, 2.5, 4, 0.1, 10])
         XCTAssertEqual(try each("claude-haiku-5-5"), [0.1, 0.125, 0.2, 0.01, 0.5])
-        // OpenAI charges no cache write apart from input.
+        // Codex's credits have no cache-write charge apart from input.
         XCTAssertEqual(try each("gpt-6.2-sol"), [2, 2, 2, 0.1, 10])
-        XCTAssertEqual(try each("gpt-6.2-astra"), [8, 8, 8, 0.4, 40])
+        XCTAssertEqual(try each("gpt-6.3-astra"), [8, 8, 8, 0.4, 40])
+        XCTAssertEqual(try each("gpt-5.6-sol"), [5, 5, 5, 0.5, 30])
         XCTAssertEqual(Pricing.price(for: "codex-auto-review")?.cost(of: million), 0)
         // Variant tags: Claude Code's long-context name, and Fast mode at twice the price.
         XCTAssertEqual(Pricing.price(for: "claude-opus-5-5[1m]"), Pricing.price(for: "claude-opus-5-5"))

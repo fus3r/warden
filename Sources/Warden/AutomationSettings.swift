@@ -41,7 +41,7 @@ struct AutomationSettings: View {
                 Group {
                     Text("The event as JSON on standard input: event, at, title, message, session, agent, account, project, and alerted, which says whether Warden also showed the alert. The same values are in WARDEN_EVENT, WARDEN_TITLE, WARDEN_MESSAGE, WARDEN_AGENT, WARDEN_PROJECT, and WARDEN_SESSION, and, once a phone is paired in the Phone tab, the page's address is in WARDEN_PHONE_URL.")
                     Text("Events: needs-you, finished, context, cache-expiring, limit-warning, limit-reached, limit-unused, reset-moved, daily-budget, quota-available, away-summary, and test. A script runs as you, in the background, for at most 30 seconds; its output is dropped.")
-                    Text("Warden itself sends nothing anywhere. A script can, such as the phone example, which sends the alert's title and text to ntfy once you name a topic in it. Titles and texts can quote an agent's question, never a prompt, reply, or command.")
+                    Text("Warden only starts the scripts. A script can send what it receives, such as the phone example, which sends the alert's title and text to ntfy once you name a topic in it. They can quote a session's title and an agent's question, never your prompt, a command, or the rest of a reply.")
                 }
                 .font(.caption).foregroundStyle(.secondary)
             }

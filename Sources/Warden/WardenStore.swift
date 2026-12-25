@@ -207,8 +207,10 @@ final class WardenStore: ObservableObject {
             paceTracker = DebugSupport.samplePace(windows: windows)
             history = DebugSupport.sampleHistory()
             quota = DebugSupport.sampleQuota()
-            awayDigest = DebugSupport.sampleAway()
-            incidents[.claude] = ProviderIncident(provider: .claude, summary: "Elevated errors on Claude Opus 5.5", checkedAt: Date())
+            activitySpans = DebugSupport.sampleActivity()
+            claudeConnection = .connected
+            if !DebugSupport.isBrief { awayDigest = DebugSupport.sampleAway() }
+            incidents[.claude] = ProviderIncident(provider: .claude, summary: "Elevated errors on Claude Opus 5.6", checkedAt: Date())
             approvals = DebugSupport.sampleApprovals()
             startPhone()
             updateWidgets()
@@ -389,8 +391,9 @@ final class WardenStore: ObservableObject {
         return true
     }
 
-    /// Stops following an account's folder. Its logs and settings stay as they are.
+    /// Stops following an account's folder. Its logs stay as they are, and Warden's hooks leave its settings.
     func removeAccount(_ account: AgentAccount) {
+        if account.provider == .claude, otherConnections[account.id] ?? .notConnected != .notConnected { disconnectClaude(account) }
         let defaults = UserDefaults.standard
         defaults.set((defaults.stringArray(forKey: "accountFolders") ?? []).filter { $0 != account.folder.path }, forKey: "accountFolders")
         defaults.set((defaults.stringArray(forKey: "removedAccountFolders") ?? []) + [account.folder.path], forKey: "removedAccountFolders")
@@ -654,10 +657,24 @@ final class WardenStore: ObservableObject {
         ClaudeInstaller.hookEvents(forVersion: AccountUsage.claudeVersion())
     }
 
+    /// Opened from its disk image, or from the temporary copy macOS makes of a download, Warden would leave agents with
+    /// the path of a helper that soon disappears. Both places are read-only.
+    private func mustMoveFirst() -> Bool {
+        let place = try? Bundle.main.bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey])
+        guard place?.volumeIsReadOnly == true else { return false }
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = "Move Warden to Applications first"
+        alert.informativeText = "Warden is running from its disk image or a temporary copy, which your agents could not find later. Quit Warden, drag it to your Applications folder, and open it from there."
+        alert.runModal()
+        return true
+    }
+
     /// Asks before changing Claude Code's settings, and says exactly what changes. Returns true when connected.
     /// Without an account, the default one in `~/.claude`.
     @discardableResult
     func confirmAndConnectClaude(_ account: AgentAccount? = nil) -> Bool {
+        if mustMoveFirst() { return false }
         let events = Self.claudeEvents()
         let state = account.map { otherConnections[$0.id] ?? .notConnected } ?? claudeConnection
         let settings = account.map { (Self.settings(of: $0).path as NSString).abbreviatingWithTildeInPath } ?? "~/.claude/settings.json"
@@ -669,9 +686,9 @@ final class WardenStore: ObservableObject {
         • a status line command, which keeps running your current status line and prints what it prints;
         • hooks for \(ListFormatter.localizedString(byJoining: events)).
 
-        Everything else in the file stays as it is. The original file is saved once as settings.warden-backup.json, \
-        and the state before each change as settings.warden-previous.json. Disconnect in Settings removes the hooks \
-        and restores your status line.
+        Your other settings keep their values; the file is written again with its keys in alphabetical order. The \
+        original is saved once as settings.warden-backup.json, and the state before each change as \
+        settings.warden-previous.json. Disconnect in Settings removes the hooks and restores your status line.
         """
         alert.addButton(withTitle: state == .needsRepair ? "Repair" : "Connect")
         alert.addButton(withTitle: "Cancel")
@@ -707,6 +724,7 @@ final class WardenStore: ObservableObject {
     /// Asks before changing Antigravity's settings and hook file, and says exactly what changes. Returns true when connected.
     @discardableResult
     func confirmAndConnectAntigravity() -> Bool {
+        if mustMoveFirst() { return false }
         NSApp.activate()
         let alert = NSAlert()
         let repair = antigravityConnection == .needsRepair
@@ -718,9 +736,11 @@ final class WardenStore: ObservableObject {
         • hooks for \(ListFormatter.localizedString(byJoining: AntigravityInstaller.hookEvents)) to \
         ~/.gemini/config/hooks.json, which the CLI and the Antigravity app share.
 
-        Everything else in both files stays as it is. Each file is saved once as a .warden-backup.json copy, and the \
-        state before each change as .warden-previous.json. Warden never runs agy or reads your Google sign-in. \
-        Disconnect in Settings removes the hooks and restores your status line.
+        Your other settings keep their values; both files are written again with their keys in alphabetical order. \
+        Each file is saved once as a .warden-backup.json copy, and the state before each change as \
+        .warden-previous.json. Warden runs agy only when you reopen a conversation, in Terminal, and never reads your \
+        Google sign-in. Disconnect in Settings removes the \
+        hooks and restores your status line.
         """
         alert.addButton(withTitle: repair ? "Repair" : "Connect")
         alert.addButton(withTitle: "Cancel")
@@ -886,7 +906,12 @@ final class WardenStore: ObservableObject {
         }
     }
 
-    func refreshLoginStatus() { loginStatus = SMAppService.mainApp.status }
+    func refreshLoginStatus() {
+        #if DEBUG
+        if DebugSupport.usesFixture { loginStatus = .notRegistered; return }
+        #endif
+        loginStatus = SMAppService.mainApp.status
+    }
 
     // Registration awaiting approval is still enabled by the user and must be removable with the toggle.
     var launchesAtLogin: Bool { loginStatus == .enabled || loginStatus == .requiresApproval }
@@ -1118,7 +1143,7 @@ final class AlertEngine: NSObject, UNUserNotificationCenterDelegate {
             }
         } else {
             line = .approval
-            body = ["Allow \(request.tool)?", request.summary].compactMap { $0 }.joined(separator: " ")
+            body = ["Allow \(request.tool)?", request.summary.map { Approval.clipped($0, to: 400) }].compactMap { $0 }.joined(separator: " ")
             // Scripts get the tool, never the command or file, which can hold secrets and may leave the Mac.
             script = Approval.wants(tool: request.tool, provider: request.provider)
             if let rule = request.alwaysRule {
@@ -1436,7 +1461,9 @@ final class AlertEngine: NSObject, UNUserNotificationCenterDelegate {
         let deliver = !snoozed && !isQuietHours && (mode == .all || kind == .attention)
         if postedKeys.count > 500 { postedKeys.removeAll(keepingCapacity: true) }
         if postedKeys.insert(key).inserted {
-            onEvent?(AutomationEvent(event: AutomationEvent.name(forAlert: key), at: Date(), title: title, message: script ?? body,
+            // A script can send an alert on, so a title that quotes your prompt gives way to the folder.
+            let shared = about.flatMap { $0.titleFromPrompt == true ? "\($0.provider.rawValue) · \($0.project)" : nil } ?? title
+            onEvent?(AutomationEvent(event: AutomationEvent.name(forAlert: key), at: Date(), title: shared, message: script ?? body,
                                      session: session, agent: about?.provider.rawValue ?? provider?.rawValue, account: about?.account ?? account,
                                      project: about?.cwd, alerted: deliver))
         }

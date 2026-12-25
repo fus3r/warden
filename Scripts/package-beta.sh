@@ -9,6 +9,8 @@ fail() { print -u2 -r -- "$1"; exit 2; }
 [[ -z "${WARDEN_PHONE_RELAY_URL:-}" ]] || fail 'This beta uses local phone access. Unset WARDEN_PHONE_RELAY_URL.'
 [[ -f "${WARDEN_TRAIN_GUARD_WHEEL:-}" ]] || fail 'Set WARDEN_TRAIN_GUARD_WHEEL to the frozen, tested wheel.'
 export WARDEN_TRAIN_GUARD_WHEEL="${WARDEN_TRAIN_GUARD_WHEEL:A}"
+# An Apple Development certificate puts its owner's email address in every signed file, so downloads are signed ad hoc.
+export WARDEN_SIGN_IDENTITY="${WARDEN_SIGN_IDENTITY:--}"
 revision=$(git rev-parse --verify HEAD) || fail 'A committed source revision is required.'
 [[ -z "$(git status --porcelain --untracked-files=all)" ]] || fail 'Commit source changes before packaging.'
 python3 Scripts/bundle-train-guard.py --check
@@ -24,6 +26,7 @@ node --test Extensions/warden-terminal/extension.test.js
 ./Scripts/build-app.sh universal
 app="$project_dir/build/Warden.app"
 codesign --verify --deep --strict "$app"
+[[ "$(codesign -dvv "$app" 2>&1)" != *Authority=*@* ]] || fail 'The signature contains an email address. Unset WARDEN_SIGN_IDENTITY.'
 lipo "$app/Contents/MacOS/Warden" -verify_arch arm64 x86_64
 lipo "$app/Contents/Helpers/TrainGuard.app/Contents/MacOS/train-guard" -verify_arch arm64 x86_64
 
@@ -80,8 +83,9 @@ mkdir "$staging/image"
 ditto "$app" "$staging/image/Warden.app"
 ln -s /Applications "$staging/image/Applications"
 cp "$staging/GETTING-STARTED.txt" "$staging/image/GETTING-STARTED.txt"
-hdiutil create -volname 'Warden' -srcfolder "$staging/image" -format UDZO "$staging/$name-universal.dmg" >/dev/null
-hdiutil verify "$staging/$name-universal.dmg" >/dev/null
+# One name for every version, so releases/latest/download/Warden.dmg always gives the newest.
+hdiutil create -volname 'Warden' -srcfolder "$staging/image" -format UDZO "$staging/Warden.dmg" >/dev/null
+hdiutil verify "$staging/Warden.dmg" >/dev/null
 ditto -x -k "$staging/$name-universal.zip" "$staging/roundtrip"
 codesign --verify --deep --strict "$staging/roundtrip/$name/Warden.app"
 rm -rf "$staging/image" "$staging/extracted" "$staging/roundtrip"

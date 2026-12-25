@@ -101,14 +101,23 @@ enum MenuFormat {
         return showCost && totals.isFullyPriced ? "≈" + cost(totals.cost) + " API" : tokens(totals.tokens) + " tok"
     }
 
-    /// Readable model names: "claude-opus-5-5" as "Opus 5.5", "claude-haiku-4-5-20251001" as "Haiku 4.5".
-    static func modelName(_ id: String) -> String {
-        guard id.hasPrefix("claude-") else { return id }
-        var parts = id.dropFirst("claude-".count).split(separator: "-").map(String.init)
+    /// Readable model names: "claude-haiku-4-5-20251001" as "Haiku 4.5", "gpt-6.2-sol[fast]" as "GPT-6.2 Sol (Fast)".
+    /// Any other id stays as the provider writes it.
+    static func modelName(_ model: String) -> String {
+        let (id, fast) = Pricing.variant(of: model)
+        var parts = id.split(separator: "-").map(String.init)
         if let last = parts.last, last.count == 8, Int(last) != nil { parts.removeLast() }
-        guard let family = parts.first else { return id }
-        let version = parts.dropFirst().joined(separator: ".")
-        return family.prefix(1).uppercased() + family.dropFirst() + (version.isEmpty ? "" : " " + version)
+        guard parts.count > 1 else { return model }
+        let name: String
+        switch parts[0] {
+        case "claude":
+            name = ([parts[1].capitalized] + [parts.dropFirst(2).joined(separator: ".")]).filter { !$0.isEmpty }.joined(separator: " ")
+        case "gpt" where parts.dropFirst(2).allSatisfy({ $0.allSatisfy(\.isLetter) }):
+            name = (["GPT-" + parts[1]] + parts.dropFirst(2).map(\.capitalized)).joined(separator: " ")
+        default:
+            return model
+        }
+        return fast ? name + " (Fast)" : name
     }
 
     /// A day key from the usage history, "2026-09-24", as a date at the start of that day.

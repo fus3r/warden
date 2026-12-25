@@ -215,6 +215,7 @@ final class TelemetryScanner: @unchecked Sendable {
         if let cached = cache[file.path], cached.modified == modified, cached.size == size { return cached.session }
         let tailLimit = provider == .codex ? 1_048_576 : 524_288
         guard let (head, tail) = readEdges(file, size: size, tailLimit: tailLimit) else { return nil }
+        if provider == .claude { AccountUsage.noteClaudeVersion(in: tail) }
         var parsed = provider == .codex
             ? TelemetryParser.codex(head: head, tail: tail, filename: file.lastPathComponent, modifiedAt: modified, account: account)
             : TelemetryParser.claude(head: head, tail: tail, filename: file.lastPathComponent, modifiedAt: modified, account: account)
@@ -272,11 +273,18 @@ final class TelemetryScanner: @unchecked Sendable {
         if now.timeIntervalSince(lastAgentViewRead) >= (soon ? 10 : 60) {
             lastAgentViewRead = now
             agentViews = [:]
-            for account in claude {
+            for account in claude where isInUse(account, among: accounts) {
                 if let entries = AccountUsage.claudeAgents(account: account) { agentViews[account.id] = (entries, now) }
             }
         }
         return claude.compactMap { account in agentViews[account.id].map { ($0.entries, $0.readAt, account.name) } }
+    }
+
+    /// Whether the agent's CLI may run for an account: it writes files of its own to the account's folder.
+    private func isInUse(_ account: AgentAccount, among accounts: [AgentAccount]) -> Bool {
+        let added = UserDefaults.standard.stringArray(forKey: "accountFolders") ?? []
+        let original = accounts.first { $0.provider == account.provider && $0.name == nil }
+        return account.isInUse(added: added.contains(account.folder.path), original: (original ?? account).folder, manager: manager)
     }
 
     /// Limits change with use on any device, so each provider's CLI is asked every ten minutes,
@@ -290,6 +298,7 @@ final class TelemetryScanner: @unchecked Sendable {
         for account in accounts where defaults.bool(forKey: account.provider == .codex ? "codexAccountUsage" : "claudeAccountUsage") {
             guard now.timeIntervalSince(usageReads[account.id] ?? .distantPast) > interval else { continue }
             usageReads[account.id] = now
+            guard isInUse(account, among: accounts) else { continue }
             readAccounts.append(account)
             reads.append { account.provider == .codex ? AccountUsage.codex(account: account) : AccountUsage.claude(account: account) }
         }

@@ -198,7 +198,7 @@ final class AntigravityInstallerTests: XCTestCase {
         try AntigravityInstaller.install(helper: helper, settingsURL: settings, hooksURL: hooks)
         var root = try read(settings)
         let line = try XCTUnwrap(root["statusLine"] as? [String: Any])
-        XCTAssertEqual(line["command"] as? String, "\"\(helper.path)\" agy-status")
+        XCTAssertEqual(line["command"] as? String, ClaudeInstaller.statusCommand(helper, "agy-status", chain: nil))
         XCTAssertEqual(line["stack_with_default"] as? Bool, true, "Antigravity's own line stays above Warden's")
         XCTAssertEqual(root["trustedWorkspaces"] as? [String], ["/Users/me/code"])
         var hookRoot = try read(hooks)
@@ -225,8 +225,8 @@ final class AntigravityInstallerTests: XCTestCase {
         try AntigravityInstaller.install(helper: helper, settingsURL: settings, hooksURL: hooks)
         let line = try XCTUnwrap(try read(settings)["statusLine"] as? [String: Any])
         let command = try XCTUnwrap(line["command"] as? String)
-        XCTAssertTrue(command.hasPrefix("\"\(helper.path)\" agy-status --chain "))
-        XCTAssertEqual(ClaudeInstaller.chainedCommand(String(command.split(separator: " ").last!)), "~/.gemini/antigravity-cli/statusline.sh")
+        XCTAssertTrue(command.contains("\"\(helper.path)\" agy-status --chain "))
+        XCTAssertEqual(ClaudeInstaller.chainArgument(command).flatMap(ClaudeInstaller.chainedCommand), "~/.gemini/antigravity-cli/statusline.sh")
         XCTAssertEqual(line["padding"] as? Int, 1)
         XCTAssertNil(line["stack_with_default"], "your own line decides how it stacks")
 
@@ -249,6 +249,22 @@ final class AntigravityInstallerTests: XCTestCase {
         XCTAssertThrowsError(try AntigravityInstaller.install(helper: helper, settingsURL: settings, hooksURL: hooks))
         XCTAssertEqual(try Data(contentsOf: settings), before)
         XCTAssertEqual(try Data(contentsOf: hooks), Data("{ not json".utf8))
+    }
+
+    func testSettingsLinkedFromDotfilesStayLinkedAndPrivate() throws {
+        let manager = FileManager.default
+        let kept = folder.appendingPathComponent("dotfiles.json")
+        let original = Data(#"{"trustedWorkspaces":[]}"#.utf8)
+        try original.write(to: kept)
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: kept.path)
+        try manager.createSymbolicLink(at: settings, withDestinationURL: kept)
+
+        try AntigravityInstaller.install(helper: helper, settingsURL: settings, hooksURL: hooks)
+        XCTAssertEqual(try manager.destinationOfSymbolicLink(atPath: settings.path), kept.path)
+        XCTAssertEqual(try manager.attributesOfItem(atPath: kept.path)[.posixPermissions] as? Int, 0o600)
+        XCTAssertEqual(AntigravityInstaller.status(helper: helper, settingsURL: kept, hooksURL: hooks), .connected)
+        let backup = folder.appendingPathComponent("antigravity-cli/settings.warden-backup.json")
+        XCTAssertEqual(try Data(contentsOf: backup), original)
     }
 
     func testAnEmptyHookFileCountsAsEmpty() throws {

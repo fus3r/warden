@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if DebugSupport.trainGuardOnceIfRequested() { return }
         if DebugSupport.renderTutorialIfRequested(store: store) { return }
         if DebugSupport.renderSettingsIfRequested(store: store) { store.refresh(); return }
-        if DebugSupport.renderHistoryIfRequested() { return }
+        if DebugSupport.renderHistoryIfRequested(store: store) { return }
         if DebugSupport.renderPlannerIfRequested() { return }
         if DebugSupport.renderLimitsIfRequested() || DebugSupport.renderActivityIfRequested() { return }
         #endif
@@ -53,6 +53,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         case "traces": showTraces()
         case "settings": showSettings()
         case "tutorial": showTutorial()
+        case "menu":
+            // A timer, as the main queue runs nothing else while a menu opened from one of its blocks stays open.
+            Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.statusMenu?.open() }
+            }
         default: break
         }
         DebugSupport.captureWindowsLater()

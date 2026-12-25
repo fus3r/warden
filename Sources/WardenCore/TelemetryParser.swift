@@ -296,7 +296,10 @@ public enum TelemetryParser {
         // SDK sessions, and new ones before Claude Code names them, have no generated title. Their prompt names them.
         if session.title == nil, let prompt = lastPrompt {
             let line = prompt.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            if !line.isEmpty { session.title = String(line.prefix(120)) }
+            if !line.isEmpty {
+                session.title = String(line.prefix(120))
+                session.titleFromPrompt = true
+            }
         }
         return sawConversation && !session.cwd.isEmpty ? session : nil
     }
@@ -322,7 +325,10 @@ public enum TelemetryParser {
                     return window
                 }
             }
-            if let name = status.sessionName, !name.isEmpty { result.title = name }
+            if let name = status.sessionName, !name.isEmpty {
+                result.title = name
+                result.titleFromPrompt = nil
+            }
             result.host = status.host ?? result.host
             result.account = status.account ?? result.account
             result.modelID = status.modelID ?? result.modelID
@@ -588,12 +594,13 @@ public enum TelemetryParser {
     }
 
     private static func int(_ value: Any?) -> Int {
-        if let number = value as? NSNumber { return number.intValue }
+        // Logs can come from another machine. Sums of bounded counts cannot overflow.
+        if let number = value as? NSNumber { return min(max(number.intValue, -1_000_000_000_000_000), 1_000_000_000_000_000) }
         return 0
     }
 
     private static func double(_ value: Any?) -> Double? {
-        if let number = value as? NSNumber { return number.doubleValue }
+        if let number = value as? NSNumber, abs(number.doubleValue) < 1e15 { return number.doubleValue }
         return nil
     }
 }

@@ -104,7 +104,7 @@ final class KeepAwake: ObservableObject {
         error = nil
         if enabled {
             guard canAuthorizeHelper else {
-                error = "Enable closed-lid work in the signed, installed Warden app. Previews only support idle sleep."
+                error = "This build cannot keep a closed Mac awake: it is not signed with an Apple developer certificate."
                 return
             }
             do {
@@ -124,7 +124,7 @@ final class KeepAwake: ObservableObject {
     func removeHelper() {
         guard !isRemovingHelper else { return }
         guard canAuthorizeHelper, !isFixture else {
-            error = "Manage the power service from the signed, installed Warden app."
+            error = "This build cannot manage the power service: it is not signed with an Apple developer certificate."
             return
         }
         error = nil

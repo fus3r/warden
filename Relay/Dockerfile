@@ -2,7 +2,7 @@ FROM node:24-alpine
 WORKDIR /app/Relay
 COPY Relay/package.json Relay/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
-COPY Relay/server.mjs ./
+COPY Relay/server.mjs Relay/feeds.mjs ./
 COPY Relay/public ./public
 COPY Resources/Phone /app/Resources/Phone
 RUN mkdir /data && chown node:node /data

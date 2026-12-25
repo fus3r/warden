@@ -23,10 +23,13 @@ public enum AntigravityInstaller {
         let ownsStatus = statusCommand.map(isWardenStatus) ?? false
         let mine = hooks?[hookName] as? [String: Any]
         if !ownsStatus && mine == nil { return .notConnected }
-        let prefix = ClaudeInstaller.quoted(helper) + " "
-        let current = ownsStatus && statusCommand?.hasPrefix(prefix + "agy-status") == true
+        let bridge = ClaudeInstaller.quoted(helper)
+        let current = ownsStatus && statusCommand?.contains("\(bridge) agy-status") == true
             && Set((mine ?? [:]).keys) == Set(hookEvents)
-            && hookEvents.allSatisfy { commands(in: mine?[$0]) == [prefix + "agy-event"] }
+            && hookEvents.allSatisfy { event in
+                let commands = commands(in: mine?[event])
+                return commands.count == 1 && commands[0].contains("\(bridge) agy-event")
+            }
         return current ? .connected : .needsRepair
     }
 
@@ -36,26 +39,22 @@ public enum AntigravityInstaller {
         // Both files are read first, so one that is not valid JSON leaves the other unchanged too.
         var settings = try read(settingsURL) ?? [:]
         var hooks = try read(hooksURL) ?? [:]
-        let command = ClaudeInstaller.quoted(helper)
 
         var line = settings["statusLine"] as? [String: Any] ?? [:]
-        var statusCommand = "\(command) agy-status"
+        var chain: String?
         if let existing = line["command"] as? String {
-            if isWardenStatus(existing) {
-                if let chain = ClaudeInstaller.chainArgument(existing) { statusCommand += " --chain \(chain)" }
-            } else if let data = try? JSONSerialization.data(withJSONObject: line, options: [.sortedKeys]) {
-                statusCommand += " --chain \(data.base64EncodedString())"
-            }
+            chain = isWardenStatus(existing) ? ClaudeInstaller.chainArgument(existing)
+                : (try? JSONSerialization.data(withJSONObject: line, options: [.sortedKeys]))?.base64EncodedString()
         } else {
             // Without a status line of your own, Antigravity's built-in one stays, with Warden's line below it.
             line["stack_with_default"] = true
         }
         line["type"] = "command"
-        line["command"] = statusCommand
+        line["command"] = ClaudeInstaller.statusCommand(helper, "agy-status", chain: chain)
         settings["statusLine"] = line
 
         hooks[hookName] = Dictionary(uniqueKeysWithValues: hookEvents.map { event in
-            (event, [["type": "command", "command": "\(command) agy-event", "timeout": 10]])
+            (event, [["type": "command", "command": ClaudeInstaller.eventCommand(helper, "agy-event"), "timeout": 10]])
         })
         try write(settings, to: settingsURL)
         try write(hooks, to: hooksURL)
@@ -100,21 +99,23 @@ public enum AntigravityInstaller {
     private static func write(_ root: [String: Any], to url: URL) throws {
         let manager = FileManager.default
         let folder = url.deletingLastPathComponent()
+        // A linked file, as with dotfiles, is copied and changed where it is, so the link stays.
+        let file = url.resolvingSymlinksInPath()
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
         let stem = url.deletingPathExtension().lastPathComponent
         // Antigravity keeps its settings readable only by you; a replaced file keeps the original's permissions.
         var permissions = 0o600
-        if manager.fileExists(atPath: url.path) {
-            permissions = (try? manager.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int ?? 0o600
+        if manager.fileExists(atPath: file.path) {
+            permissions = (try? manager.attributesOfItem(atPath: file.path))?[.posixPermissions] as? Int ?? 0o600
             let original = folder.appendingPathComponent("\(stem).warden-backup.json")
-            if !manager.fileExists(atPath: original.path) { try manager.copyItem(at: url, to: original) }
+            if !manager.fileExists(atPath: original.path) { try manager.copyItem(at: file, to: original) }
             let previous = folder.appendingPathComponent("\(stem).warden-previous.json")
             try? manager.removeItem(at: previous)
-            try manager.copyItem(at: url, to: previous)
+            try manager.copyItem(at: file, to: previous)
         }
         let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try data.write(to: url, options: .atomic)
-        try? manager.setAttributes([.posixPermissions: permissions], ofItemAtPath: url.path)
+        try data.write(to: file, options: .atomic)
+        try? manager.setAttributes([.posixPermissions: permissions], ofItemAtPath: file.path)
     }
 
     private enum InstallError: LocalizedError {

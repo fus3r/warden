@@ -62,7 +62,7 @@ public struct UsageWindow: Codable, Equatable, Identifiable {
         self.id = id
         self.provider = provider
         self.label = label
-        self.usedPercent = usedPercent
+        self.usedPercent = usedPercent.isFinite ? min(max(usedPercent, 0), 1000) : 0
         self.resetsAt = resetsAt
         self.observedAt = observedAt
         self.evidence = evidence
@@ -174,6 +174,8 @@ public struct AgentSession: Codable, Equatable, Identifiable {
     public var totalTokens: Int?
     public var windows: [UsageWindow]
     public var title: String?
+    /// The title is the start of your last prompt, because the session has no name of its own.
+    public var titleFromPrompt: Bool?
     /// Question excerpt, tool awaiting approval, or failure type. Kept in memory only.
     public var detail: String?
     public var host: SessionHost?

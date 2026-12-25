@@ -39,10 +39,14 @@ public enum ClaudeInstaller {
         let hooks = root["hooks"] as? [String: Any] ?? [:]
         let connected = hooks.keys.filter { !wardenCommands(in: hooks[$0]).isEmpty }
         if !ownsStatus && connected.isEmpty { return .notConnected }
-        let prefix = quoted(helper) + " "
-        let current = ownsStatus && statusCommand?.hasPrefix(prefix + "claude-status") == true
+        // The commands of earlier versions, which name the bridge without checking for it, count as connected too.
+        let bridge = quoted(helper)
+        let current = ownsStatus && statusCommand?.contains("\(bridge) claude-status") == true
             && Set(connected) == Set(events)
-            && events.allSatisfy { wardenCommands(in: hooks[$0]) == [prefix + "claude-event"] }
+            && events.allSatisfy { event in
+                let commands = wardenCommands(in: hooks[event])
+                return commands.count == 1 && commands[0].contains("\(bridge) claude-event")
+            }
         return current ? .connected : .needsRepair
     }
 
@@ -50,25 +54,21 @@ public enum ClaudeInstaller {
     public static func install(helper: URL, settingsURL: URL = defaultSettingsURL, events: [String] = hookEvents) throws {
         guard FileManager.default.isExecutableFile(atPath: helper.path) else { throw InstallError.missingHelper }
         var root = try readSettings(settingsURL) ?? [:]
-        let command = quoted(helper)
 
         var line = root["statusLine"] as? [String: Any] ?? ["type": "command"]
-        var statusCommand = "\(command) claude-status"
+        var chain: String?
         if let existing = line["command"] as? String {
-            if isWardenStatus(existing) {
-                if let chain = chainArgument(existing) { statusCommand += " --chain \(chain)" }
-            } else if let data = try? JSONSerialization.data(withJSONObject: line, options: [.sortedKeys]) {
-                statusCommand += " --chain \(data.base64EncodedString())"
-            }
+            chain = isWardenStatus(existing) ? chainArgument(existing)
+                : (try? JSONSerialization.data(withJSONObject: line, options: [.sortedKeys]))?.base64EncodedString()
         }
         line["type"] = "command"
-        line["command"] = statusCommand
+        line["command"] = statusCommand(helper, "claude-status", chain: chain)
         root["statusLine"] = line
 
         var hooks = removingWardenHooks(root["hooks"] as? [String: Any] ?? [:])
         for event in events {
             var groups = hooks[event] as? [[String: Any]] ?? []
-            groups.append(["hooks": [["type": "command", "command": "\(command) claude-event"]]])
+            groups.append(["hooks": [["type": "command", "command": eventCommand(helper, "claude-event")]]])
             hooks[event] = groups
         }
         root["hooks"] = hooks
@@ -108,8 +108,21 @@ public enum ClaudeInstaller {
 
     static func chainArgument(_ command: String) -> String? {
         guard let range = command.range(of: " --chain ") else { return nil }
-        let value = command[range.upperBound...].trimmingCharacters(in: .whitespaces)
-        return value.isEmpty ? nil : value
+        let value = command[range.upperBound...].prefix { $0 != ";" && !$0.isWhitespace }
+        return value.isEmpty ? nil : String(value)
+    }
+
+    /// Deleting the app must not leave an error under every prompt, so without the bridge a hook does nothing.
+    static func eventCommand(_ helper: URL, _ verb: String) -> String {
+        "[ ! -x \(quoted(helper)) ] || \(quoted(helper)) \(verb)"
+    }
+
+    /// The bridge, or without it the status line that was there before.
+    static func statusCommand(_ helper: URL, _ verb: String, chain: String?) -> String {
+        let run = "if [ -x \(quoted(helper)) ]; then \(quoted(helper)) \(verb)"
+        guard let chain else { return "\(run); fi" }
+        // Lines of its own keep a trailing comment in the previous command from reaching `fi`.
+        return "\(run) --chain \(chain); else :\n\(chainedCommand(chain) ?? "")\nfi"
     }
 
     static func quoted(_ helper: URL) -> String {
@@ -146,6 +159,7 @@ public enum ClaudeInstaller {
 
     private static func readSettings(_ url: URL) throws -> [String: Any]? {
         guard let data = try? Data(contentsOf: url) else { return nil }
+        if data.allSatisfy({ $0 == 32 || $0 == 10 || $0 == 13 || $0 == 9 }) { return [:] }
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw InstallError.invalidSettings
         }
@@ -155,16 +169,18 @@ public enum ClaudeInstaller {
     private static func write(_ root: [String: Any], to url: URL) throws {
         let manager = FileManager.default
         let folder = url.deletingLastPathComponent()
+        // Settings kept with dotfiles are a link. The file behind it is copied and changed, so the link stays.
+        let file = url.resolvingSymlinksInPath()
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
-        if manager.fileExists(atPath: url.path) {
+        if manager.fileExists(atPath: file.path) {
             let original = folder.appendingPathComponent("settings.warden-backup.json")
-            if !manager.fileExists(atPath: original.path) { try manager.copyItem(at: url, to: original) }
+            if !manager.fileExists(atPath: original.path) { try manager.copyItem(at: file, to: original) }
             let previous = folder.appendingPathComponent("settings.warden-previous.json")
             try? manager.removeItem(at: previous)
-            try manager.copyItem(at: url, to: previous)
+            try manager.copyItem(at: file, to: previous)
         }
         let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try data.write(to: url, options: .atomic)
+        try data.write(to: file, options: .atomic)
     }
 
     private enum InstallError: LocalizedError {

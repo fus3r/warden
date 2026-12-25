@@ -39,6 +39,41 @@ final class RemoteSSHTests: XCTestCase {
         XCTAssertEqual(quota.observedAt, date)
     }
 
+    /// The machine you follow writes these readings, so none of its numbers may stop Warden.
+    func testAReadingWithImpossibleNumbersCannotStopWarden() throws {
+        let huge = "9223372036854775807"
+        let codex = #"{"type":"session_meta","payload":{"id":"codex-session","cwd":"/project","originator":"codex-tui"}}"#
+        let tokens = #"{"type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":\#(huge)},"total_token_usage":{"total_tokens":\#(huge)},"model_context_window":0},"rate_limits":{"primary":{"used_percent":1e300,"window_minutes":300,"resets_at":1e300}}}}"#
+        let claude = #"{"type":"assistant","sessionId":"claude-session","cwd":"/project","message":{"model":"claude-opus-5-6","usage":{"input_tokens":\#(huge),"cache_read_input_tokens":\#(huge),"cache_creation_input_tokens":\#(huge)}}}"#
+        func reading(observedAt: Double = 1_791_201_600) throws -> RemoteSnapshot {
+            let data = try JSONSerialization.data(withJSONObject: [
+                "version": 1, "observedAt": observedAt, "processes": [],
+                "files": [["provider": "Codex", "filename": "codex-session.jsonl", "accountFolder": "/home/me/.codex",
+                           "modifiedAt": 1_791_201_600, "head": codex + "\n", "tail": "\n" + tokens],
+                          ["provider": "Claude", "filename": "claude-session.jsonl", "accountFolder": "/home/me/.claude",
+                           "modifiedAt": 1_791_201_600, "head": claude + "\n", "tail": "\n" + claude]],
+                "usage": [["provider": "Codex", "observedAt": 1_791_201_600,
+                           "result": #"{"rateLimits":{"primary":{"usedPercent":1e300,"windowDurationMins":300,"resetsAt":1e300}}}"#]]
+            ])
+            let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .secondsSince1970
+            return try decoder.decode(RemoteSnapshot.self, from: data)
+        }
+        let value = try reading()
+        XCTAssertTrue(value.isUsable)
+        let host = RemoteSSHHost(id: "a", destination: "first")
+        let sessions = value.sessions(host: host, receivedAt: value.observedAt)
+        XCTAssertEqual(sessions.count, 2)
+        for session in sessions {
+            XCTAssertTrue((session.contextPercent ?? 0).isFinite)
+            _ = Int((session.contextPercent ?? 0).rounded())
+        }
+        for window in value.windows(host: host, receivedAt: value.observedAt) {
+            XCTAssertLessThanOrEqual(window.usedPercent, 1000)
+            _ = Int((window.resetsAt ?? .distantPast).timeIntervalSince1970)
+        }
+        XCTAssertFalse(try reading(observedAt: 1e300).isUsable)
+    }
+
     func testBlockingQuestionAndStaleWorkingLogHaveDifferentStates() throws {
         let pending = try snapshot(inputPending: true)
         XCTAssertEqual(pending.sessions(host: RemoteSSHHost(destination: "host"), receivedAt: pending.observedAt).first?.phase, .needsAttention)

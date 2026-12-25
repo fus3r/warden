@@ -35,6 +35,41 @@ final class AccountsTests: XCTestCase {
         XCTAssertEqual(AgentAccount.claudeName(environment: ["CLAUDE_CONFIG_DIR": home.appendingPathComponent(".claude-work").path], home: home), "work")
     }
 
+    /// Starting a CLI writes to its folder, so a backup Warden finds by its name must be told from a second account.
+    func testABackupOfAnAccountIsNotInUse() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        func write(_ path: String) throws {
+            let file = home.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("{}".utf8).write(to: file)
+        }
+        for path in [".claude/projects/-tmp-a/one.jsonl", ".claude/.claude.json",
+                     ".claude-backup/projects/-tmp-a/one.jsonl", ".claude-backup/.claude.json",
+                     ".claude-old/projects/-tmp-a/gone.jsonl",
+                     ".claude-work/projects/-tmp-a/two.jsonl", ".claude-work/.claude.json",
+                     ".codex/sessions/2026/12/03/rollout-a.jsonl.zst",
+                     ".codex-old/sessions/2026/12/03/rollout-a.jsonl",
+                     ".codex-plus/sessions/2026/12/03/rollout-a.jsonl", ".codex-plus/sessions/2026/12/04/rollout-b.jsonl"] {
+            try write(path)
+        }
+        func inUse(_ folder: String, _ provider: AgentProvider, added: Bool = false) -> Bool {
+            let folder = home.appendingPathComponent(folder)
+            let isDefault = [".claude", ".codex", ".missing"].contains(folder.lastPathComponent)
+            return AgentAccount(provider: provider, folder: folder, name: isDefault ? nil : "other")
+                .isInUse(added: added, original: home.appendingPathComponent(provider == .claude ? ".claude" : ".codex"))
+        }
+        XCTAssertTrue(inUse(".claude", .claude))
+        XCTAssertFalse(inUse(".missing", .claude), "a CLI would create the folder")
+        XCTAssertFalse(inUse(".claude-backup", .claude))
+        XCTAssertFalse(inUse(".claude-old", .claude))
+        XCTAssertTrue(inUse(".claude-old", .claude, added: true), "you chose this folder yourself")
+        XCTAssertTrue(inUse(".claude-work", .claude))
+        XCTAssertTrue(inUse(".codex", .codex))
+        XCTAssertFalse(inUse(".codex-old", .codex))
+        XCTAssertTrue(inUse(".codex-plus", .codex))
+    }
+
     func testAnotherAccountsLimitsAndUseStayApart() {
         let reset = Date().addingTimeInterval(86_400)
         let work = UsageWindow(id: UsageWindow.id(.claude, "seven_day", account: "work"), provider: .claude, label: "7d",

@@ -15,7 +15,8 @@ public struct ModelPrice: Equatable {
                    cacheRead: cacheRead ?? input / 10)
     }
 
-    /// OpenAI's prices: input, cached input, and output. OpenAI does not charge cache writes apart from input.
+    /// OpenAI's prices: input, cached input, and output. Cache writes count as input: Codex's credits have no separate
+    /// charge for them, and its logs have reported none so far.
     static func openAI(_ input: Double, cached: Double, _ output: Double) -> ModelPrice {
         ModelPrice(input: input, output: output, cacheWrite: input, cacheWriteHour: input, cacheRead: cached)
     }
@@ -32,7 +33,7 @@ public struct ModelPrice: Equatable {
 }
 
 public enum Pricing {
-    public static let verifiedOn = "2026-11-26"
+    public static let verifiedOn = "2026-12-25"
     public static let source = URL(string: "https://platform.claude.com/docs/en/about-claude/pricing")!
     public static let openAISource = URL(string: "https://developers.openai.com/api/docs/pricing")!
     /// Model id prefixes, most specific first. Ids may carry a date suffix, such as `claude-haiku-4-5-20251001`.
@@ -45,6 +46,7 @@ public enum Pricing {
         ("claude-mythos-5-1", .claude(10, 50, cacheRead: 0.25)),
         ("claude-fable-5", .claude(10, 50)),
         ("claude-mythos-5", .claude(10, 50)),
+        ("claude-opus-5-6", .claude(4, 20, cacheRead: 0.2)),
         ("claude-opus-5-5", .claude(4, 20, cacheRead: 0.2)),
         ("claude-opus-5", .claude(5, 25)),
         ("claude-opus-4-8", .claude(5, 25)),
@@ -54,6 +56,7 @@ public enum Pricing {
         ("claude-opus-4-1", .claude(15, 75)),
         ("claude-opus-4", .claude(15, 75)),
         ("claude-3-opus", .claude(15, 75)),
+        ("claude-sonnet-5-6", .claude(2, 10, cacheRead: 0.1)),
         ("claude-sonnet-5-5", .claude(2, 10, cacheRead: 0.1)),
         ("claude-sonnet-5", .claude(2, 10)),
         ("claude-sonnet-4-6", .claude(3, 15)),
@@ -66,6 +69,7 @@ public enum Pricing {
         ("claude-3-5-haiku", .claude(0.8, 4)),
         ("claude-3-haiku", .claude(0.25, 1.25)),
         // Codex's rate card charges 25 credits per dollar of these prices.
+        ("gpt-6.3-astra", .openAI(8, cached: 0.4, 40)),
         ("gpt-6.2-astra", .openAI(8, cached: 0.4, 40)),
         ("gpt-6.2-sol", .openAI(2, cached: 0.1, 10)),
         ("gpt-6.1-sol", .openAI(2, cached: 0.1, 10)),
@@ -73,7 +77,9 @@ public enum Pricing {
         ("gpt-6-astra", .openAI(10, cached: 1, 50)),
         ("gpt-6-sol", .openAI(2, cached: 0.2, 10)),
         ("gpt-6-luna", .openAI(0.1, cached: 0.01, 0.5)),
-        ("gpt-5.6-sol", .openAI(4, cached: 0.4, 20)),
+        ("gpt-5.6-sol", .openAI(5, cached: 0.5, 30)),
+        ("gpt-5.6-terra", .openAI(2, cached: 0.2, 12)),
+        ("gpt-5.6-luna", .openAI(0.2, cached: 0.02, 1.2)),
         // Codex's own safety review, which OpenAI does not count toward plan limits.
         ("codex-auto-review", .openAI(0, cached: 0, 0))
     ]

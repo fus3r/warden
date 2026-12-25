@@ -19,7 +19,7 @@ enum ChartPalette {
 
     static let neutral = Color(nsColor: NSColor(name: nil) { _ in rgb(0x898781) })
     static let faint = Color(nsColor: NSColor(name: nil) { appearance in
-        rgb(appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0x383835 : 0xc3c2b7)
+        rgb(appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? 0x6c6b64 : 0xc3c2b7)
     })
 
     private static func rgb(_ value: UInt32) -> NSColor {
@@ -77,7 +77,7 @@ struct LimitsReportView: View {
                     } else {
                         ContentUnavailableView("No limit readings yet", systemImage: "gauge.with.dots.needle.0percent",
                                                description: Text("Warden splits a limit once Claude Code or Codex reports it rising. Keep Claude or Codex limits current in Settings."))
-                            .frame(height: 260)
+                            .frame(maxWidth: .infinity, minHeight: 260)
                     }
                     Divider()
                     footnote
@@ -202,12 +202,15 @@ struct LimitsReportView: View {
         let keys = dates.map { UsageLedger.dayString($0) }
         let daily = quota.daily(window: window.id, days: keys)
         let ranked = rankedProjects(window.id)
+        // Every day stacks in the legend's order. Folders of the same name share a series.
+        var seen: Set<String> = []
+        let order = (ranked.prefix(ChartPalette.count).map(name) + [Self.other, Self.elsewhere]).filter { seen.insert($0).inserted }
         let rows: [(date: Date, series: String, points: Double)] = zip(dates, keys).flatMap { date, key in
             var grouped: [String: Double] = [:]
             for (project, value) in daily[key] ?? [:] { grouped[seriesName(project, ranked: ranked), default: 0] += value }
-            return grouped.map { (date, $0.key, $0.value) }
+            return order.compactMap { name in grouped[name].map { (date, name, $0) } }
         }
-        let series = (ranked.prefix(ChartPalette.count).map(name) + [Self.other, Self.elsewhere]).filter { name in rows.contains { $0.series == name } }
+        let series = order.filter { name in rows.contains { $0.series == name } }
         let total = rows.reduce(0) { $0 + $1.points }
         return VStack(alignment: .leading, spacing: 10) {
             HStack {

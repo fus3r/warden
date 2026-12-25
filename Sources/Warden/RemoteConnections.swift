@@ -368,6 +368,7 @@ final class RemoteSSHStream: @unchecked Sendable {
                 try input.fileHandleForWriting.write(contentsOf: code)
                 try input.fileHandleForWriting.close()
                 var buffer = Data()
+                var delivered = Date.distantPast
                 let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .secondsSince1970
                 while let chunk = try Self.readChunk(output.fileHandleForReading, count: 65_536) {
                     buffer.append(chunk)
@@ -375,8 +376,11 @@ final class RemoteSSHStream: @unchecked Sendable {
                         let line = Data(buffer[..<newline])
                         buffer.removeSubrange(...newline)
                         guard line.count <= Self.frameLimit else { throw Self.protocolError }
+                        // The collector sends one reading every eight seconds. A flood would queue up faster than it shows.
+                        guard Date().timeIntervalSince(delivered) > 1 else { continue }
+                        delivered = Date()
                         let value = try decoder.decode(RemoteSnapshot.self, from: line)
-                        guard value.version == 1 else { throw Self.protocolError }
+                        guard value.isUsable else { throw Self.protocolError }
                         snapshot(value)
                     }
                     guard buffer.count <= Self.frameLimit else { throw Self.protocolError }

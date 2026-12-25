@@ -132,7 +132,8 @@ struct ActivityReportView: View {
                 }
                 .chartForegroundStyleScale(domain: ["Working", "Waiting for you", "Waiting for a limit"],
                                            range: [ChartPalette.slot(0), ChartPalette.slot(1), ChartPalette.neutral])
-                .chartXScale(domain: from...max(to, from.addingTimeInterval(1800)))
+                // Room for the last hour's label, which starts at its grid line.
+                .chartXScale(domain: from...max(to, from.addingTimeInterval(1800)), range: .plotDimension(endPadding: 48))
                 .chartYScale(domain: lanes.map(\.id))
                 .chartYAxis(.hidden)
                 .chartPlotStyle { $0.frame(height: CGFloat(lanes.count) * Self.laneHeight) }

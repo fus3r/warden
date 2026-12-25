@@ -152,7 +152,10 @@ struct WardenSettings: View {
                     case .connected:
                         Button("Disconnect") { store.disconnectClaude() }
                     case .needsRepair:
-                        Button("Repair") { store.confirmAndConnectClaude() }
+                        HStack {
+                            Button("Disconnect") { store.disconnectClaude() }
+                            Button("Repair") { store.confirmAndConnectClaude() }
+                        }
                     case .notConnected:
                         Button("Connect") { store.confirmAndConnectClaude() }
                     }
@@ -178,7 +181,9 @@ struct WardenSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle(isOn: $claudeAccountUsage) {
                     SettingLabel("Keep Claude limits current",
-                                 detail: "Every ten minutes, and when the menu opens, Warden asks Claude Code for your plan's limits, as its /usage command does. Claude Code uses its own sign-in; Warden never reads it.")
+                                 detail: AccountUsage.executable("claude") == nil
+                                    ? "Warden found no claude command in the usual install folders, so it cannot ask for your plan's limits. A connected terminal session still reports them."
+                                    : "Every ten minutes, and when the menu opens, Warden asks Claude Code for your plan's limits, as its /usage command does. Claude Code uses its own sign-in; Warden never reads it.")
                 }
                 Toggle(isOn: $checkProviderStatus) {
                     SettingLabel("Check the provider's status page when a session fails",
@@ -189,7 +194,10 @@ struct WardenSettings: View {
                     case .connected:
                         Button("Disconnect") { store.disconnectAntigravity() }
                     case .needsRepair:
-                        Button("Repair") { store.confirmAndConnectAntigravity() }
+                        HStack {
+                            Button("Disconnect") { store.disconnectAntigravity() }
+                            Button("Repair") { store.confirmAndConnectAntigravity() }
+                        }
                     case .notConnected:
                         Button("Connect") { store.confirmAndConnectAntigravity() }
                     }
@@ -211,7 +219,9 @@ struct WardenSettings: View {
                 }
                 Toggle(isOn: $codexAccountUsage) {
                     SettingLabel("Keep Codex limits current",
-                                 detail: "Every ten minutes, and when the menu opens, Warden asks the Codex CLI for your account's limits, as its /status command does. Codex uses its own sign-in; Warden never reads it.")
+                                 detail: AccountUsage.executable("codex") == nil
+                                    ? "Warden found no codex command in the usual install folders, so it cannot ask for your account's limits. Session logs still report them."
+                                    : "Every ten minutes, and when the menu opens, Warden asks the Codex CLI for your account's limits, as its /status command does. Codex uses its own sign-in; Warden never reads it.")
                 }
                 ForEach(store.accounts.filter { $0.name != nil }) { account in otherAccount(account) }
                 Button("Add Account Folder…", action: addAccountFolder)
@@ -376,7 +386,7 @@ struct WardenSettings: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section {
-                Text("Monitoring and history stay on this Mac. Warden does not read API keys or save prompt content. Optional phone access sends encrypted session details to your paired devices; status checks read the provider's public status page.")
+                Text("History stays on this Mac. Warden does not read API keys or save prompts, and it has no account, analytics, or update check. It reads your limits through your own claude and codex commands. Remote hosts, phone access, provider status checks, and scripts connect only once you set them up.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -386,15 +396,15 @@ struct WardenSettings: View {
     private var claudeDescription: String {
         switch store.claudeConnection {
         case .connected: return "Hooks and status line report exact context, limits, and approvals."
-        case .needsRepair: return "Warden's hooks point to another copy of the app."
+        case .needsRepair: return "Warden's hooks point to another copy of the app or are out of date."
         case .notConnected: return "Connect for exact context, limits, and approval alerts. Your Claude Code settings are backed up first."
         }
     }
 
     private var antigravityDescription: String {
         switch store.antigravityConnection {
-        case .connected: return "The CLI's status line reports context, plan limits, and approvals; hooks report the app's conversations too. Warden never runs agy."
-        case .needsRepair: return "Warden's Antigravity hooks point to another copy of the app."
+        case .connected: return "The CLI's status line reports context, plan limits, and approvals; hooks report the app's conversations too."
+        case .needsRepair: return "Warden's Antigravity hooks point to another copy of the app or are out of date."
         case .notConnected: return "Connect for sessions, context, and plan limits from the CLI's status line and hooks. Your Antigravity files are backed up first."
         }
     }
@@ -418,13 +428,15 @@ struct WardenSettings: View {
                 if account.provider == .claude {
                     switch connection {
                     case .connected: Button("Disconnect") { store.disconnectClaude(account) }
-                    case .needsRepair: Button("Repair") { store.confirmAndConnectClaude(account) }
+                    case .needsRepair:
+                        Button("Disconnect") { store.disconnectClaude(account) }
+                        Button("Repair") { store.confirmAndConnectClaude(account) }
                     case .notConnected: Button("Connect") { store.confirmAndConnectClaude(account) }
                     }
                 }
                 Button { store.removeAccount(account) } label: { Image(systemName: "minus.circle") }
                     .buttonStyle(.borderless)
-                    .help("Stop following this account. Its folder stays as it is.")
+                    .help("Stop following this account. Its sessions stay as they are, and Warden's hooks leave its settings.")
             }
         } label: {
             Label {

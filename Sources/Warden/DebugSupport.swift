@@ -5,26 +5,50 @@ import WardenCore
 
 /// Development aids for debug builds only.
 /// `WARDEN_CAPTURE=/path/prefix` saves the open menu to PNG files: an app may image its own windows without permission.
-/// `WARDEN_FIXTURE=1` shows sample sessions so every menu state can be reviewed.
+/// With `WARDEN_SHOW=menu` the menu opens by itself, and Warden quits once it is saved.
+/// `WARDEN_FIXTURE=1` shows sample sessions so every menu state can be reviewed, and `brief` only the common ones, for a
+/// compact picture of the menu.
 enum DebugSupport {
-    static var usesFixture: Bool { ProcessInfo.processInfo.environment["WARDEN_FIXTURE"] == "1" }
+    static var usesFixture: Bool { isBrief || ProcessInfo.processInfo.environment["WARDEN_FIXTURE"] == "1" }
+    static var isBrief: Bool { ProcessInfo.processInfo.environment["WARDEN_FIXTURE"] == "brief" }
+    private static var appearance: NSAppearance? {
+        NSAppearance(named: ProcessInfo.processInfo.environment["WARDEN_APPEARANCE"] == "light" ? .aqua : .darkAqua)
+    }
 
     static func sampleScan() -> ScanResult {
         fixture(ScanResult(sessions: [], windows: [], processes: [], nativeApps: [], scannedAt: Date()))
     }
 
+    /// A repeatable load for a day and series, from 0.45 to 1.55 of a usual day, with quieter weekends and part of today.
+    private static func load(_ back: Int, _ series: Int) -> Double {
+        let mixed = sin(Double(back * 127 + series * 311 + 7)) * 43_758.5453
+        let day = Calendar.current.date(byAdding: .day, value: -back, to: Date())!
+        return (0.45 + 1.1 * (mixed - mixed.rounded(.down))) * (Calendar.current.isDateInWeekend(day) ? 0.3 : 1) * (back == 0 ? 0.6 : 1)
+    }
+
     static func sampleHistory() -> UsageSummary {
         let now = Date()
+        // Thousands of tokens on a usual day: input, cache written for an hour, cache read, and output, then requests.
+        let work: [(AgentProvider, String, String, String?, [Double])] = [
+            (.claude, "claude-opus-5-6", "/Users/me/storefront", nil, [24, 720, 20_400, 165, 150]),
+            (.codex, "gpt-6.3-astra", "/Users/me/api", nil, [640, 0, 11_900, 110, 100]),
+            (.claude, "claude-fable-5-2", "/Users/me/research", nil, [12, 260, 6_800, 70, 45]),
+            (.claude, "claude-sonnet-5-6", "/Users/me/website", "work", [18, 240, 5_200, 60, 70]),
+            (.codex, "gpt-6.2-sol", "/Users/me/mobile-app", nil, [380, 0, 6_100, 55, 60]),
+            (.claude, "claude-sonnet-5-6", "/Users/me/storefront", nil, [9, 170, 4_100, 48, 55]),
+            (.claude, "claude-opus-5-6", "/Users/me/research", nil, [6, 190, 3_300, 40, 30]),
+            (.codex, "gpt-6.3-astra", "/Users/me/mobile-app", nil, [210, 0, 3_600, 34, 35])
+        ]
         var records: [UsageRecord] = []
-        for back in 0..<45 {
+        for back in 0..<90 {
             let day = UsageLedger.dayString(Calendar.current.date(byAdding: .day, value: -back, to: now)!)
-            let scale = (back * 7 % 11 + 2) * 30_000
-            records.append(UsageRecord(day: day, provider: .claude, model: "claude-opus-5-5", project: "/Projects/warden",
-                                       usage: TokenUsage(input: scale, cacheRead: scale * 4, output: scale / 8, requests: 20 + back)))
-            records.append(UsageRecord(day: day, provider: .codex, model: "gpt-unpriced", project: "/Projects/research",
-                                       usage: TokenUsage(input: scale * 2, cacheRead: scale * 3, output: scale / 4, requests: 32 + back)))
-            records.append(UsageRecord(day: day, provider: .claude, model: "claude-sonnet-5", project: "/Projects/website",
-                                       usage: TokenUsage(input: scale / 2, output: scale / 5, requests: 8 + back), account: "Work"))
+            for (index, (provider, model, project, account, usual)) in work.enumerated() where (back + index) % 9 != 0 || index == 0 {
+                let load = load(back, index)
+                func tokens(_ position: Int) -> Int { Int(usual[position] * 1000 * load) }
+                records.append(UsageRecord(day: day, provider: provider, model: model, project: project,
+                                           usage: TokenUsage(input: tokens(0), cacheWriteHour: tokens(1), cacheRead: tokens(2), output: tokens(3),
+                                                             requests: Int(usual[4] * load)), account: account))
+            }
         }
         return UsageSummary(records: records, now: now)
     }
@@ -32,7 +56,7 @@ enum DebugSupport {
     /// Limits split by project over 45 days, with a current window and a few finished ones.
     static func sampleQuota() -> QuotaSummary {
         let now = Date()
-        let projects = ["/Projects/warden", "/Projects/research", "/Projects/website", "/Projects/api"]
+        let projects = ["/Users/me/storefront", "/Users/me/research", "/Users/me/website", "/Users/me/api"]
         let week = UsageWindow(id: "Claude-seven_day", provider: .claude, label: "7d", usedPercent: 62,
                                resetsAt: now.addingTimeInterval(2 * 86_400), observedAt: now, evidence: .provider, minutes: 10_080)
         let hours = UsageWindow(id: "Claude-five_hour", provider: .claude, label: "5h", usedPercent: 71,
@@ -42,8 +66,8 @@ enum DebugSupport {
         var charges: [QuotaCharge] = []
         for back in 0..<45 {
             let day = UsageLedger.dayString(Calendar.current.date(byAdding: .day, value: -back, to: now)!)
-            for (index, project) in projects.enumerated() where (back + index) % 3 != 0 {
-                let points = Double((back * 7 + index * 5) % 11 + 1) / Double(index + 1)
+            for (index, project) in projects.enumerated() where (back + index) % 5 != 0 {
+                let points = [6.5, 3.4, 1.9, 1.6][index] * load(back, index)
                 charges.append(QuotaCharge(day: day, window: week.id, project: project, points: points))
                 charges.append(QuotaCharge(day: day, window: hours.id, project: project, points: points * 6))
                 charges.append(QuotaCharge(day: day, window: codex.id, project: project, points: points / 2))
@@ -54,18 +78,18 @@ enum DebugSupport {
         current.projects = [projects[0]: 31, projects[1]: 17, projects[2]: 6.5]
         current.sessions = ["f3": 12, "f1": 4]
         current.unexplained = 3
-        current.dollars = 57.5 * 14.2
+        current.dollars = 57.5 * 3.4
         current.pricedPoints = 57.5
         var short = QuotaPeriod(window: hours.id, resetsAt: hours.resetsAt, percent: 71)
         short.projects = [projects[0]: 48, projects[3]: 23]
         short.sessions = ["f3": 30, "f1": 9]
-        short.dollars = 71 * 1.9
+        short.dollars = 71 * 0.4
         short.pricedPoints = 71
         let finished = (1...3).reversed().map { back -> QuotaPeriod in
             var period = QuotaPeriod(window: week.id, resetsAt: week.resetsAt!.addingTimeInterval(-Double(back) * 7 * 86_400),
                                      percent: [96, 81, 100][back - 1])
             period.projects = [projects[back % projects.count]: period.percent * 0.6, projects[0]: period.percent * 0.3]
-            period.dollars = period.percent * 0.9 * [15.1, 14.6, 9.8][back - 1]
+            period.dollars = period.percent * 0.9 * [3.5, 3.3, 3.6][back - 1]
             period.pricedPoints = period.percent * 0.9
             return period
         }
@@ -79,8 +103,8 @@ enum DebugSupport {
         let calendar = Calendar.current
         let now = Date()
         var spans: [ActivitySpan] = []
-        let sessions: [(String, AgentProvider, String)] = [("f3", .claude, "/Users/me/warden"), ("f4", .codex, "/Users/me/site"),
-                                                           ("f1", .claude, "/Users/me/example-app"), ("f2", .codex, "/Users/me/learning-app")]
+        let sessions: [(String, AgentProvider, String)] = [("f3", .claude, "/Users/me/storefront"), ("f4", .codex, "/Users/me/website"),
+                                                           ("f1", .claude, "/Users/me/storefront"), ("f2", .codex, "/Users/me/mobile-app")]
         for back in 0..<7 {
             let day = calendar.date(byAdding: .day, value: -back, to: calendar.startOfDay(for: now))!
             for (index, (id, provider, project)) in sessions.enumerated() {
@@ -120,7 +144,7 @@ enum DebugSupport {
     /// The fixture's permission prompt, answerable from the menu and a paired phone; answers go nowhere.
     static func sampleApprovals() -> [PendingApproval] {
         let hook: [String: Any] = [
-            "tool_name": "Bash", "cwd": "/Users/me/example-app",
+            "tool_name": "Bash", "cwd": "/Users/me/storefront",
             "tool_input": ["command": "./deploy.sh --prod &&\n  rm -rf build/cache"],
             "permission_suggestions": [["type": "addRules", "rules": [["toolName": "Bash", "ruleContent": "./deploy.sh:*"]],
                                         "behavior": "allow", "destination": "localSettings"]]
@@ -156,6 +180,7 @@ enum DebugSupport {
                 try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
                     .write(to: URL(fileURLWithPath: "\(prefix)-\(name)-\(window.windowNumber).png"))
             }
+            if ProcessInfo.processInfo.environment["WARDEN_SHOW"] == "menu" { exit(0) }
         }
     }
 
@@ -320,12 +345,17 @@ enum DebugSupport {
         exit(0)
     }
 
-    /// `WARDEN_RENDER_HISTORY=/path.png` reads the usage history, captures a native report window, then quits.
-    static func renderHistoryIfRequested() -> Bool {
+    /// `WARDEN_RENDER_HISTORY=/path.png` captures the History window, then quits: the real window with sample data and
+    /// `WARDEN_FIXTURE=1`, on the tab that `-historyTab limits` or `activity` names, and otherwise this Mac's usage.
+    @MainActor static func renderHistoryIfRequested(store: WardenStore) -> Bool {
         guard let path = ProcessInfo.processInfo.environment["WARDEN_RENDER_HISTORY"] else { return false }
-        let summary = usesFixture ? sampleHistory()
-            : UsageSummary(records: UsageHistory().update(accounts: WardenStore.discoverAccounts()).records)
-        render(HistoryReportView(summary: summary), size: NSSize(width: 780, height: 740), to: path, title: "Warden History")
+        if usesFixture {
+            store.start()
+            render(UsageHistoryView(store: store), size: NSSize(width: 800, height: 760), to: path, title: "Warden History")
+        } else {
+            render(HistoryReportView(summary: UsageSummary(records: UsageHistory().update(accounts: WardenStore.discoverAccounts()).records)),
+                   size: NSSize(width: 780, height: 740), to: path, title: "Warden History")
+        }
         return true
     }
 
@@ -354,7 +384,7 @@ enum DebugSupport {
     /// `WARDEN_RENDER_ACTIVITY=/path.png` renders the Activity report with sample spans.
     static func renderActivityIfRequested() -> Bool {
         guard let path = ProcessInfo.processInfo.environment["WARDEN_RENDER_ACTIVITY"] else { return false }
-        render(ActivityReportView(spans: sampleActivity(), titles: ["f3": "Native menu bar redesign", "f4": "Fix header layout"]),
+        render(ActivityReportView(spans: sampleActivity()),
                size: NSSize(width: 800, height: 1000), to: path, title: "Warden Activity")
         return true
     }
@@ -368,15 +398,26 @@ enum DebugSupport {
         return true
     }
 
+    /// Draws as the key window, so a capture shows controls in their active colors without taking focus from your work.
+    private final class CaptureWindow: NSWindow {
+        override var isKeyWindow: Bool { true }
+        override var isMainWindow: Bool { true }
+        /// AppKit's own names for whether the title bar draws as active. Debug builds only.
+        @objc(hasKeyAppearance) var drawsAsKey: Bool { true }
+        @objc(hasMainAppearance) var drawsAsMain: Bool { true }
+        @objc(_hasActiveAppearance) var drawsAsActive: Bool { true }
+        @objc(_hasActiveControls) var drawsActiveControls: Bool { true }
+    }
+
     private static func render(_ content: some View, size: NSSize, to path: String, title: String) {
         let environment = ProcessInfo.processInfo.environment
         let size = NSSize(width: environment["WARDEN_RENDER_WIDTH"].flatMap(Double.init) ?? size.width,
                           height: environment["WARDEN_RENDER_HEIGHT"].flatMap(Double.init) ?? size.height)
         let controller = NSHostingController(rootView: content)
-        let window = NSWindow(contentViewController: controller)
+        let window = CaptureWindow(contentViewController: controller)
         window.title = title
         window.setContentSize(size)
-        window.appearance = NSAppearance(named: ProcessInfo.processInfo.environment["WARDEN_APPEARANCE"] == "light" ? .aqua : .darkAqua)
+        window.appearance = appearance
         // SwiftUI's offscreen cache can rasterize at 1x even when the bitmap reports 2x. Capture the window's
         // backing store instead, so text and controls keep their native Retina detail.
         window.orderFront(nil)
@@ -426,11 +467,11 @@ enum DebugSupport {
             print("--")
             fflush(stdout)
         }
-        guard ProcessInfo.processInfo.environment["WARDEN_FIXTURE"] == "1" else { return result }
+        guard usesFixture else { return result }
         let now = Date()
         func session(_ id: String, _ provider: AgentProvider, _ cwd: String, _ phase: AgentPhase, _ attention: AttentionKind? = nil,
                      title: String? = nil, detail: String? = nil, context: Double? = nil, age: TimeInterval) -> AgentSession {
-            AgentSession(id: id, provider: provider, surface: "Terminal", cwd: cwd, model: "Opus 5.5", phase: phase,
+            AgentSession(id: id, provider: provider, surface: "Terminal", cwd: cwd, model: "Opus 5.6", phase: phase,
                          phaseEvidence: provider == .claude ? .provider : .localLog, attention: attention,
                          updatedAt: now.addingTimeInterval(-age), contextPercent: context,
                          contextEvidence: provider == .claude ? .provider : .inferred, title: title, detail: detail,
@@ -438,25 +479,26 @@ enum DebugSupport {
         }
         var fixture = result
         // A permission prompt whose 380K-token context stays cached for 23 more minutes.
-        var deploy = session("f1", .claude, "/Users/me/example-app", .needsAttention, .permission, title: "Harden deploy script", detail: "Bash", age: 70)
-        deploy.modelID = "claude-opus-5-5"
+        var deploy = session("f1", .claude, "/Users/me/storefront", .needsAttention, .permission, title: "Harden deploy script", detail: "Bash", age: 70)
+        deploy.modelID = "claude-opus-5-6"
         deploy.cacheMinutes = 60
         deploy.lastInputTokens = 380_000
         deploy.lastRequestAt = now.addingTimeInterval(-37 * 60)
         var overloaded = session("f8", .claude, "/Users/me/api", .needsAttention, .failure, title: "Migrate billing tables",
                                  detail: "overloaded", age: 240)
-        overloaded.modelID = "claude-opus-5-5"
+        overloaded.modelID = "claude-opus-5-6"
         fixture.sessions = [
             deploy,
             overloaded,
-            session("f2", .codex, "/Users/me/learning-app", .needsAttention, .question, title: "Fix the settings form",
+            session("f2", .codex, "/Users/me/mobile-app", .needsAttention, .question, title: "Fix the settings form",
                     detail: "Should I also migrate the old snapshots?", context: 41, age: 200),
-            session("f7", .claude, "/Users/me/learning-app", .needsAttention, .interrupted, title: "Review open issues", context: 22, age: 600),
-            session("f3", .claude, "/Users/me/warden", .working, title: "Native menu bar redesign", context: 23, age: 5),
-            session("f4", .codex, "/Users/me/site", .working, title: "Fix header layout", context: 88, age: 30),
+            session("f7", .claude, "/Users/me/mobile-app", .needsAttention, .interrupted, title: "Review open issues", context: 22, age: 600),
+            session("f3", .claude, "/Users/me/storefront", .working, title: "Speed up checkout tests", context: 23, age: 5),
+            session("f4", .codex, "/Users/me/website", .working, title: "Fix header layout", context: 88, age: 30),
             session("f5", .claude, "/Users/me/notes", .finished, title: "Summarize meeting", age: 1500),
             session("f6", .codex, "/Users/me/api", .idle, age: 4000)
         ]
+        if isBrief { fixture.sessions.removeAll { $0.attention == .failure || $0.attention == .interrupted } }
         fixture.windows = [
             UsageWindow(id: "Claude-five_hour", provider: .claude, label: "5h", usedPercent: 71,
                         resetsAt: now.addingTimeInterval(7200), observedAt: now, evidence: .provider),

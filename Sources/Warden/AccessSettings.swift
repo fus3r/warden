@@ -68,16 +68,17 @@ struct AccessSettings: View {
                 if let notificationMessage {
                     Text(notificationMessage).font(.caption).foregroundStyle(.secondary)
                 }
-                LabeledContent {
-                    if store.loginStatus == .requiresApproval {
+                if store.loginStatus == .requiresApproval {
+                    LabeledContent {
                         Button("Allow in System Settings…") { SMAppService.openSystemSettingsLoginItems() }
-                    } else {
-                        Toggle("Open at login", isOn: Binding(get: { store.launchesAtLogin }, set: {
-                            try? store.setLaunchAtLogin($0)
-                        })).labelsHidden().accessibilityLabel("Open Warden at login")
+                    } label: {
+                        SettingLabel("Open at login", detail: loginDetail)
                     }
-                } label: {
-                    SettingLabel("Open at login", detail: loginDetail)
+                } else {
+                    Toggle(isOn: Binding(get: { store.launchesAtLogin }, set: { try? store.setLaunchAtLogin($0) })) {
+                        SettingLabel("Open at login", detail: loginDetail)
+                    }
+                    .accessibilityLabel("Open Warden at login")
                 }
                 if let error = store.loginError { Text(error).font(.caption).foregroundStyle(.red) }
                 Text("Notifications use the system sound by default. Voice alerts are optional in General.")
@@ -134,13 +135,14 @@ struct AccessSettings: View {
         switch store.loginStatus {
         case .enabled: return "Enabled in macOS."
         case .requiresApproval: return "Registered; awaiting approval in Login Items."
-        case .notRegistered: return "Off. Warden opens when you launch it."
-        case .notFound: return "macOS cannot find the app. Keep Warden in Applications and try again."
+        // macOS also answers notFound for an app that was never registered.
+        case .notRegistered, .notFound: return "Off. Warden opens when you launch it."
         @unknown default: return "macOS returned an unknown state. Check Login Items."
         }
     }
 
     private var powerDetail: String {
+        guard keepAwake.canAuthorizeHelper else { return "With the lid closed, this build lets the Mac sleep." }
         switch keepAwake.helperStatus {
         case .enabled: return "Approved in macOS. " + keepAwake.status + "."
         case .requiresApproval: return "Registered; administrator approval is pending. Closed-lid protection is not active."
@@ -159,7 +161,7 @@ struct AccessSettings: View {
 
     private func sourceDetail(_ account: AgentAccount, connection: ClaudeConnection, count: Int) -> String {
         guard FileManager.default.fileExists(atPath: account.folder.path) else {
-            return "Account folder not found. Start the provider's CLI or choose its account folder in General."
+            return "Not used on this Mac yet. Sessions appear once you start one, or add another account folder in General."
         }
         let logs = count == 0 ? "No sessions observed yet." : "\(count) sessions observed locally."
         guard account.provider == .claude else { return logs + " Context is estimated from logs." }
@@ -173,6 +175,10 @@ struct AccessSettings: View {
     private func refresh() {
         store.refreshLoginStatus()
         keepAwake.refresh()
+        #if DEBUG
+        // Samples show what a new user sees, not this Mac's permission.
+        if DebugSupport.usesFixture { notificationStatus = .notDetermined; return }
+        #endif
         UNUserNotificationCenter.current().getNotificationSettings { settings in
             Task { @MainActor in
                 notificationStatus = settings.authorizationStatus

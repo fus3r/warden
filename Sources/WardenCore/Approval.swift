@@ -179,16 +179,29 @@ public enum Approval {
         default:
             // MCP tools are named mcp__server__tool.
             let parts = tool.components(separatedBy: "__")
-            return parts.count == 3 && parts[0] == "mcp" ? "\(parts[1]): \(parts[2])" : nil
+            let name = parts.count == 3 && parts[0] == "mcp" ? "\(parts[1]): \(parts[2])" : nil
+            let arguments = input.isEmpty ? nil
+                : (try? JSONSerialization.data(withJSONObject: input, options: [.sortedKeys, .withoutEscapingSlashes]))
+                    .flatMap { line(String(decoding: $0, as: UTF8.self)) }
+            let text = [name, arguments].compactMap { $0 }.joined(separator: " ")
+            return text.isEmpty ? nil : text
         }
     }
 
-    /// A command or text on one line, with ⏎ where it had line breaks, at most 240 characters.
+    /// A command or text on one line, with ⏎ where it had line breaks.
     static func oneLine(_ value: Any?) -> String? {
         guard let text = value as? String else { return nil }
         let joined = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }.joined(separator: " ⏎ ")
-        return joined.isEmpty ? nil : String(joined.prefix(240))
+        return joined.isEmpty ? nil : clipped(joined, to: 4000)
+    }
+
+    /// The start and the end of a long text, and how much is missing between them: what you approve must not end in a
+    /// part you were not told about.
+    public static func clipped(_ text: String, to limit: Int) -> String {
+        guard text.count > limit else { return text }
+        let start = text.prefix(limit * 2 / 3), end = text.suffix(limit / 3)
+        return "\(start) … [\(text.count - start.count - end.count) characters not shown] … \(end)"
     }
 
     /// What a prompt asks, for a status line: "Wants to use Bash", or for Codex, "Wants to run a command".

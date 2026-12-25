@@ -29,11 +29,11 @@ final class ClaudeInstallerTests: XCTestCase {
         var root = try read()
         let line = try XCTUnwrap(root["statusLine"] as? [String: Any])
         let command = try XCTUnwrap(line["command"] as? String)
-        XCTAssertTrue(command.hasPrefix("\"\(helper.path)\" claude-status --chain "))
-        XCTAssertEqual(ClaudeInstaller.chainedCommand(String(command.split(separator: " ").last!)), "~/.claude/statusline.sh")
+        XCTAssertTrue(command.contains("\"\(helper.path)\" claude-status --chain "))
+        XCTAssertEqual(ClaudeInstaller.chainArgument(command).flatMap(ClaudeInstaller.chainedCommand), "~/.claude/statusline.sh")
         XCTAssertEqual(line["padding"] as? Int, 2)
         XCTAssertEqual(root["model"] as? String, "opus")
-        XCTAssertEqual(stopCommands(root), ["afplay done.aiff", "\"\(helper.path)\" claude-event"])
+        XCTAssertEqual(stopCommands(root), ["afplay done.aiff", ClaudeInstaller.eventCommand(helper, "claude-event")])
         XCTAssertEqual(ClaudeInstaller.status(helper: helper, settingsURL: settings), .connected)
         XCTAssertTrue(FileManager.default.fileExists(atPath: folder.appendingPathComponent("settings.warden-backup.json").path))
 
@@ -42,7 +42,7 @@ final class ClaudeInstallerTests: XCTestCase {
         XCTAssertEqual(ClaudeInstaller.status(helper: moved, settingsURL: settings), .needsRepair)
         try ClaudeInstaller.install(helper: moved, settingsURL: settings)
         root = try read()
-        XCTAssertEqual(stopCommands(root), ["afplay done.aiff", "\"\(moved.path)\" claude-event"])
+        XCTAssertEqual(stopCommands(root), ["afplay done.aiff", ClaudeInstaller.eventCommand(moved, "claude-event")])
         XCTAssertEqual(((root["statusLine"] as? [String: Any])?["command"] as? String)?.components(separatedBy: "--chain").count, 2)
         XCTAssertEqual(ClaudeInstaller.status(helper: moved, settingsURL: settings), .connected)
 
@@ -103,12 +103,83 @@ final class ClaudeInstallerTests: XCTestCase {
         XCTAssertEqual(ClaudeInstaller.status(helper: helper, settingsURL: settings), .connected)
     }
 
+    func testDeletingTheAppLeavesNoErrorsAndBringsBackTheStatusLine() throws {
+        try Data("#!/bin/sh\necho \"bridge $1\"\n".utf8).write(to: helper)
+        let own = "read input; echo \"mine $input\" # my line"
+        try JSONSerialization.data(withJSONObject: ["statusLine": ["type": "command", "command": own]]).write(to: settings)
+        try ClaudeInstaller.install(helper: helper, settingsURL: settings)
+        let root = try read()
+        let status = try XCTUnwrap((root["statusLine"] as? [String: Any])?["command"] as? String)
+        let event = try XCTUnwrap(stopCommands(root).first)
+
+        XCTAssertEqual(try run(status), "bridge claude-status\n")
+        XCTAssertEqual(try run(event), "bridge claude-event\n")
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("Warden.app"))
+        XCTAssertEqual(try run(status), "mine session\n")
+        XCTAssertEqual(try run(event), "")
+
+        // Without a status line of your own there is nothing to bring back, and still nothing to fail.
+        XCTAssertEqual(try run(ClaudeInstaller.statusCommand(helper, "claude-status", chain: nil)), "")
+    }
+
+    func testTheCommandsOfEarlierVersionsCountAsConnected() throws {
+        let bridge = "\"\(helper.path)\""
+        let hook = [["hooks": [["type": "command", "command": "\(bridge) claude-event"]]]]
+        let earlier: [String: Any] = ["statusLine": ["type": "command", "command": "\(bridge) claude-status"],
+                                      "hooks": Dictionary(uniqueKeysWithValues: ClaudeInstaller.hookEvents.map { ($0, hook) })]
+        try JSONSerialization.data(withJSONObject: earlier).write(to: settings)
+        XCTAssertEqual(ClaudeInstaller.status(helper: helper, settingsURL: settings), .connected)
+    }
+
+    func testAnEmptySettingsFileCountsAsEmpty() throws {
+        try Data("\n".utf8).write(to: settings)
+        try ClaudeInstaller.install(helper: helper, settingsURL: settings)
+        XCTAssertEqual(ClaudeInstaller.status(helper: helper, settingsURL: settings), .connected)
+    }
+
+    func testSettingsLinkedFromDotfilesStayLinkedAndPrivate() throws {
+        let manager = FileManager.default
+        let dotfiles = folder.appendingPathComponent("dotfiles", isDirectory: true)
+        try manager.createDirectory(at: dotfiles, withIntermediateDirectories: true)
+        let kept = dotfiles.appendingPathComponent("claude.json")
+        let original = Data(#"{"env":{"TOKEN":"private"}}"#.utf8)
+        try original.write(to: kept)
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: kept.path)
+        try manager.createSymbolicLink(at: settings, withDestinationURL: kept)
+
+        try ClaudeInstaller.install(helper: helper, settingsURL: settings)
+        XCTAssertEqual(try manager.destinationOfSymbolicLink(atPath: settings.path), kept.path)
+        XCTAssertEqual(try manager.attributesOfItem(atPath: kept.path)[.posixPermissions] as? Int, 0o600)
+        XCTAssertEqual(ClaudeInstaller.status(helper: helper, settingsURL: kept), .connected)
+        // The backup is a copy of the original, not a second link to the file that changed.
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent("settings.warden-backup.json")), original)
+    }
+
     private func makeHelper(_ app: String) throws -> URL {
         let url = folder.appendingPathComponent("\(app)/Contents/Helpers/WardenBridge")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("#!/bin/sh\n".utf8).write(to: url)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
         return url
+    }
+
+    /// What a command prints, errors included, when agents run it: through `sh`, with JSON on its input.
+    private func run(_ command: String) throws -> String {
+        let process = Process()
+        let input = Pipe()
+        let output = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", command]
+        process.standardInput = input
+        process.standardOutput = output
+        process.standardError = output
+        try process.run()
+        input.fileHandleForWriting.write(Data("session\n".utf8))
+        try input.fileHandleForWriting.close()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0, command)
+        return String(decoding: data, as: UTF8.self)
     }
 
     private func read() throws -> [String: Any] {

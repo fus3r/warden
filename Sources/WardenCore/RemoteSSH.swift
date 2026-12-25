@@ -114,7 +114,15 @@ public struct RemoteSnapshot: Decodable {
     public var usage: [Usage]
     public var agentViews: [AgentViews]?
 
+    /// Whether a reading is one this version can show: the collector sends at most 84 logs, and its dates are dates.
+    public var isUsable: Bool {
+        let dates = [observedAt] + files.map(\.modifiedAt) + usage.map(\.observedAt) + (agentViews ?? []).map(\.observedAt)
+        return version == 1 && files.count <= 84 && dates.allSatisfy { abs($0.timeIntervalSince1970) < 1e11 }
+    }
+
     public func sessions(host: RemoteSSHHost, receivedAt: Date = Date()) -> [AgentSession] {
+        let views = (agentViews ?? []).filter { observedAt.timeIntervalSince($0.observedAt) < 45 }
+            .map { (account: $0.account, readAt: $0.observedAt, entries: ClaudeAgentView.entries(Data($0.entries.utf8))) }
         var filesBySession: [String: File] = [:]
         var sessionsByID: [String: AgentSession] = [:]
         for file in files {
@@ -133,9 +141,9 @@ public struct RemoteSnapshot: Decodable {
                 session.phase = .needsAttention; session.attention = .choice; session.detail = "Question awaiting your answer"
             }
             if session.provider == .claude {
-                for views in agentViews ?? [] where views.account == file.account && observedAt.timeIntervalSince(views.observedAt) < 45 {
-                    if let entry = ClaudeAgentView.entries(Data(views.entries.utf8)).first(where: { $0.sessionID == session.id }) {
-                        session = ClaudeAgentView.merge(session, entry: entry, readAt: views.observedAt)
+                for view in views where view.account == file.account {
+                    if let entry = view.entries.first(where: { $0.sessionID == session.id }) {
+                        session = ClaudeAgentView.merge(session, entry: entry, readAt: view.readAt)
                     }
                 }
             }

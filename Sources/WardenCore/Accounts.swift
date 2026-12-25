@@ -34,6 +34,38 @@ public struct AgentAccount: Hashable, Identifiable, Sendable {
         return environment
     }
 
+    /// Whether the agent itself uses this folder, so that starting its CLI here adds nothing new. A folder Warden found
+    /// by its name can be a backup, which must stay as it is: its newest session is also in `original`, the default folder.
+    public func isInUse(added: Bool, original: URL, manager: FileManager = .default) -> Bool {
+        guard manager.fileExists(atPath: folder.path) else { return false }
+        if name == nil || added { return true }
+        // Claude Code keeps this file inside a folder that CLAUDE_CONFIG_DIR names.
+        if provider == .claude, !manager.fileExists(atPath: folder.appendingPathComponent(".claude.json").path) { return false }
+        guard let session = newestSession(manager) else { return false }
+        // Codex compresses older logs, which adds an extension.
+        let plain = session.hasSuffix(".zst") ? String(session.dropLast(4)) : session
+        return ![plain, plain + ".zst"].contains { manager.fileExists(atPath: original.appendingPathComponent($0).path) }
+    }
+
+    /// The latest session log, as a path inside the account's folder: `projects/<project>/<id>.jsonl` for Claude Code,
+    /// `sessions/<year>/<month>/<day>/<log>` for Codex, whose names sort by date.
+    private func newestSession(_ manager: FileManager) -> String? {
+        var folder = sessions
+        var parts = [sessions.lastPathComponent]
+        for _ in 0..<(provider == .claude ? 2 : 4) {
+            let entries = (try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey],
+                                                            options: .skipsHiddenFiles)) ?? []
+            func modified(_ url: URL) -> Date {
+                (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            }
+            guard let newest = provider == .claude ? entries.max(by: { modified($0) < modified($1) })
+                : entries.max(by: { $0.lastPathComponent < $1.lastPathComponent }) else { return nil }
+            parts.append(newest.lastPathComponent)
+            folder = newest
+        }
+        return parts.joined(separator: "/")
+    }
+
     /// "work" for `~/.claude-work` or `~/.codex_work`, and the folder's own name for any other folder.
     public static func name(for folder: URL, provider: AgentProvider) -> String {
         var name = Substring(folder.lastPathComponent)

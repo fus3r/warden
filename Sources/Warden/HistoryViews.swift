@@ -141,7 +141,7 @@ struct HistoryReportView: View {
                     if report.totals(lastDays: days).tokens == 0 {
                         ContentUnavailableView("No recorded usage in this period", systemImage: "chart.bar.xaxis",
                                                description: Text("Try another account or a longer period. Web and other-device usage is not included."))
-                            .frame(height: 220)
+                            .frame(maxWidth: .infinity, minHeight: 220)
                     } else {
                         chart
                         if selectedDay == nil { periodTable }
@@ -177,7 +177,7 @@ struct HistoryReportView: View {
     private var priceNotice: some View {
         VStack(alignment: .leading, spacing: 4) {
             Label("API equivalent, not your bill", systemImage: "info.circle").font(.callout.weight(.semibold))
-            Text("A comparison at standard API list prices. Subscription fees, extra usage, fast mode, and other billing adjustments are not calculated here.")
+            Text("A comparison at standard API list prices, doubled for Fast mode. Subscription fees, extra usage, long-prompt rates and other billing adjustments are not calculated here.")
             let period = report.totals(lastDays: days)
             if period.unpricedTokens > 0 {
                 Text("\(MenuFormat.tokens(period.unpricedTokens)) tokens in this period have no known price and are excluded from dollar amounts.")
