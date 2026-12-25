@@ -22,9 +22,9 @@
 
 ## What Warden does
 
-**Shows where a limit went.** Claude and OpenAI report one percentage for your whole account. Each time it rises, Warden splits the rise among the projects and sessions that were using tokens, so you can see what took your 5-hour window or your week. Use from the web or another computer stays visible as such.
+**Shows where a limit went.** Anthropic and OpenAI report one percentage for your whole account. Each time it rises, Warden splits the rise among the projects and sessions that were using tokens, so you can see what took your 5-hour window or your week. Use from the web or another computer stays visible as such.
 
-**Counts your tokens.** Tokens and requests per day, project, model and account for up to 90 days, with cache reads and writes apart. It can add what the same tokens would cost at API prices, and what a point of your weekly limit costs on your plan. Everything exports to CSV.
+**Counts your tokens.** Tokens and requests per day, project, model and account for up to 90 days, with cache reads and writes apart. Export them to CSV, or add what the same tokens would cost at API prices. Enter the price of your plan, and Warden shows what each project took of it.
 
 **Warns you before you run out.** The menu marks where an even pace would put you and estimates when a window will be used up. The Work Planner checks whether there is room for the next hour or two.
 

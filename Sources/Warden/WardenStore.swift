@@ -658,10 +658,10 @@ final class WardenStore: ObservableObject {
     }
 
     /// Opened from its disk image, or from the temporary copy macOS makes of a download, Warden would leave agents with
-    /// the path of a helper that soon disappears. Both places are read-only.
+    /// the path of a helper that soon disappears.
     private func mustMoveFirst() -> Bool {
         let place = try? Bundle.main.bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey])
-        guard place?.volumeIsReadOnly == true else { return false }
+        guard place?.volumeIsReadOnly == true || Bundle.main.bundlePath.contains("/AppTranslocation/") else { return false }
         NSApp.activate()
         let alert = NSAlert()
         alert.messageText = "Move Warden to Applications first"

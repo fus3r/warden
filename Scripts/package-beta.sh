@@ -27,6 +27,7 @@ node --test Extensions/warden-terminal/extension.test.js
 app="$project_dir/build/Warden.app"
 codesign --verify --deep --strict "$app"
 [[ "$(codesign -dvv "$app" 2>&1)" != *Authority=*@* ]] || fail 'The signature contains an email address. Unset WARDEN_SIGN_IDENTITY.'
+! grep -rqaF "$HOME/" "$app" || fail 'The app contains paths of this Mac.'
 lipo "$app/Contents/MacOS/Warden" -verify_arch arm64 x86_64
 lipo "$app/Contents/Helpers/TrainGuard.app/Contents/MacOS/train-guard" -verify_arch arm64 x86_64
 

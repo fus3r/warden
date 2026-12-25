@@ -50,6 +50,8 @@ for notice in ("PYTHON-LICENSE.txt", "PYINSTALLER-LICENSE.txt"):
 PY_RUNTIME
 rm -rf "$app/Contents/Helpers/TrainGuard" "$app/Contents/Helpers/TrainGuard.app"
 ditto "$runtime/TrainGuard.app" "$app/Contents/Helpers/TrainGuard.app"
+# pip's note of where the wheel was, a path on the Mac that built the runtime.
+rm -f "$app"/Contents/Helpers/TrainGuard.app/Contents/Resources/train_guard-*.dist-info/direct_url.json
 cp Resources/Info.plist "$app/Contents/Info.plist"
 if [[ -n "${WARDEN_AGENT_RELAY_URL:-}" ]]; then
     python3 - "$WARDEN_AGENT_RELAY_URL" <<'PY_AGENT_RELAY'
@@ -126,6 +128,12 @@ if [[ "$configuration" != "debug" || -n "${WARDEN_WIDGETS:-}" ]]; then
     else
         cp Resources/WardenWidgets.entitlements "$widget_entitlements"
     fi
+fi
+
+if [[ "$configuration" != "debug" ]]; then
+    # Debug symbols name the folders of the Mac that built the app.
+    strip -S "$app/Contents/MacOS/Warden" "$app/Contents/Helpers/WardenBridge" "$app/Contents/Helpers/WardenPower" \
+        "$appex/Contents/MacOS/WardenWidgets"
 fi
 
 # A Developer ID in WARDEN_SIGN_IDENTITY signs with the hardened runtime that notarization requires. Otherwise the
