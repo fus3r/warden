@@ -159,10 +159,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func showSettings() {
         if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: WardenSettings(store: store)))
+            let controller = NSHostingController(rootView: WardenSettings(store: store))
+            let window = NSWindow(contentViewController: controller)
             window.title = "Warden Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
+            // The view has a size of its own, which the window would only take once shown, after centering.
+            window.setContentSize(controller.view.fittingSize)
             window.center()
             settingsWindow = window
         }
