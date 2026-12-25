@@ -127,7 +127,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         if working.isEmpty { menu.addItem(.separator()) }
         let traces = NSMenuItem(title: "Live Output…", action: #selector(showTraces), keyEquivalent: "")
         traces.target = self
-        traces.image = symbol("terminal")
+        setImage(traces, symbol("terminal"))
         menu.addItem(traces)
 
         let defaults = UserDefaults.standard
@@ -148,7 +148,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             if !usageShown { menu.addItem(.separator()) }
             let planner = NSMenuItem(title: "Work Planner…", action: #selector(showPlanner), keyEquivalent: "")
             planner.target = self
-            planner.image = symbol("clock.badge.checkmark")
+            setImage(planner, symbol("clock.badge.checkmark"))
             menu.addItem(planner)
         }
 
@@ -226,7 +226,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
 
     private func keepAwakeItem() -> NSMenuItem {
         let item = NSMenuItem(title: "Keep Awake", action: nil, keyEquivalent: "")
-        item.image = symbol(store.keepAwake.isAwake ? "cup.and.saucer.fill" : "cup.and.saucer")
+        setImage(item, symbol(store.keepAwake.isAwake ? "cup.and.saucer.fill" : "cup.and.saucer"))
         item.toolTip = store.keepAwake.status + ". " + store.keepAwake.detail
         let submenu = NSMenu()
         submenu.autoenablesItems = false
@@ -288,7 +288,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             item.representedObject = session.id
         }
         item.keyEquivalentModifierMask = []
-        item.image = icon(for: session)
+        setImage(item, icon(for: session))
         setSubtitle(item, MenuFormat.fit(subtitle(for: session), width: 222, font: subtitleFont))
         let start = section == .working ? (session.turnStartedAt ?? session.updatedAt) : session.updatedAt
         item.badge = NSMenuItemBadge(string: MenuFormat.age(since: start, now: now))
@@ -301,7 +301,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         alternate.representedObject = session.id
         alternate.isAlternate = true
         alternate.keyEquivalentModifierMask = .option
-        alternate.image = symbol(muted ? "bell" : "bell.slash")
+        setImage(alternate, symbol(muted ? "bell" : "bell.slash"))
         setSubtitle(alternate, muted ? "Alert me about this session again" : "Stop alerts for this session")
 
         menu.addItem(item)
@@ -314,7 +314,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             status.target = self
             status.representedObject = session.provider.rawValue
             status.indentationLevel = 1
-            status.image = symbol("exclamationmark.icloud")
+            setImage(status, symbol("exclamationmark.icloud"))
             setSubtitle(status, "\(session.provider == .claude ? "Anthropic" : "OpenAI") status page, \(MenuFormat.time(incident.checkedAt))")
             status.toolTip = "\(incident.summary)\nFrom \(ProviderStatus.page(session.provider).host ?? "the status page") at \(MenuFormat.time(incident.checkedAt)). Click to open it."
             menu.addItem(status)
@@ -326,7 +326,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             clock.target = self
             clock.representedObject = session.id
             clock.indentationLevel = 1
-            clock.image = symbol("timer")
+            setImage(clock, symbol("timer"))
             let later = note.points.map { "A later reply costs ≈\(MenuFormat.points($0)) of \(note.window)" }
                 ?? "A later reply rereads \(MenuFormat.tokens(note.cache.tokens)) tokens"
             setSubtitle(clock, MenuFormat.fit(later, width: 222, font: subtitleFont))
@@ -354,7 +354,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             let item = NSMenuItem(title: MenuFormat.fit(title, width: 200, font: titleFont), action: #selector(runViewAction(_:)), keyEquivalent: "")
             item.target = self
             item.indentationLevel = 1
-            item.image = symbol(image)
+            setImage(item, symbol(image))
             item.representedObject = ViewAction { [weak self] in self?.store.answer(request.id, choice) }
             switch choice {
             case .allowAlways where request.provider == .codex:
@@ -382,7 +382,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     private func historyItem(_ history: UsageSummary?) -> NSMenuItem {
         let item = NSMenuItem(title: "History…", action: #selector(showHistory), keyEquivalent: "")
         item.target = self
-        item.image = symbol("chart.bar.xaxis")
+        setImage(item, symbol("chart.bar.xaxis"))
         let day = UsageLedger.dayString(Date())
         var today: [String] = []
         if let quota = store.quota {
@@ -419,7 +419,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
     /// What happened while you were away, with each line in a submenu. It opens the session that waits longest.
     private func awayItem(_ digest: AwayDigest) -> NSMenuItem {
         let item = NSMenuItem(title: "While You Were Away · \(AwayDigest.duration(digest.away.duration))", action: nil, keyEquivalent: "")
-        item.image = symbol("figure.walk.arrival")
+        setImage(item, symbol("figure.walk.arrival"))
         setSubtitle(item, digest.headline.isEmpty ? "What agents did meanwhile" : digest.headline)
         let submenu = NSMenu()
         submenu.autoenablesItems = false
@@ -778,7 +778,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
             setSubtitle(item, "Warden's hooks point elsewhere or are incomplete")
         }
         item.target = self
-        item.image = symbol("link")
+        setImage(item, symbol("link"))
         return item
     }
 
@@ -786,6 +786,15 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
         image?.isTemplate = true
         return image
+    }
+
+    /// Gives an item its icon and keeps it on macOS 27, which hides the symbols in menus. Here they tell an approval from
+    /// a failure, and a row without one starts further left than the rows with a context ring.
+    private func setImage(_ item: NSMenuItem, _ image: NSImage?) {
+        item.image = image
+        // `preferredImageVisibility = .visible`, by name because it takes the macOS 27 SDK to compile.
+        guard item.responds(to: Selector(("setPreferredImageVisibility:"))) else { return }
+        item.setValue(1, forKey: "preferredImageVisibility")
     }
 
     private func setSubtitle(_ item: NSMenuItem, _ text: String) {

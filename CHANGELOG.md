@@ -5,6 +5,7 @@
 - Show several limits next to the lantern, each with its name, such as Claude 71% and Codex 10%. A subscription shows its fullest limit, and pointing at the lantern says which one that is. Turn this on in the guide or in Settings, where you can also choose single limits. A limit you chose before stays; the single number for the fullest limit is now **The fullest of all** in that list.
 - Put them in two rows beside a MacBook's notch, where macOS hides an item that is too wide.
 - Open Settings when you open Warden again while it runs, so that a hidden lantern can still be reached.
+- Keep the icons in the menu on macOS 27, which hides them unless an app asks. They tell an approval from a failure.
 - Fix a phone's request that could hang when it arrived just as another connection closed.
 
 ## 0.4.0 beta (build 15)
