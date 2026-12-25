@@ -19,7 +19,7 @@ A submitted test confirms submission only; macOS decides whether to display it. 
 
 <figure class="warden-settings-shot" markdown="span">
 [![The Setup tab in Warden Settings with notification permission and startup choices.](../assets/screenshots/settings-setup.png)](../assets/screenshots/settings-setup.png)
-<figcaption>Check delivery permission in Setup before testing a notification. The screenshot shows the preview's macOS permission state.</figcaption>
+<figcaption>Check delivery permission in Setup before testing a notification. The screenshot shows a new installation, before macOS has asked.</figcaption>
 </figure>
 
 ## Choose when to interrupt

@@ -2,6 +2,11 @@
 
 Keep Warden in your Mac's menu bar while Claude Code or Codex runs on Ubuntu or another Linux server. Warden opens its own SSH connection, so closing your interactive SSH terminal does not stop monitoring. Agents must themselves survive that terminal closing, for example inside tmux.
 
+<figure class="warden-settings-shot" markdown="span">
+[![Warden's SSH settings with the destination and display name fields, the host list, and notes on returning to an agent.](../assets/screenshots/settings-ssh.png)](../assets/screenshots/settings-ssh.png)
+<figcaption>SSH settings before the first host is added.</figcaption>
+</figure>
+
 ## Connect a host
 
 1. Connect to the server in Terminal with your usual `ssh cluster` or `ssh user@server` command and accept its host key. Use your usual SSH authentication, whether a key, password, security key, or phone approval.
