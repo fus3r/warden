@@ -66,8 +66,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         #endif
     }
 
+    /// The limits beside the lantern take one line or two, depending on the screens.
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        store.objectWillChange.send()
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         store.shutdown()
+    }
+
+    /// Opening Warden while it runs shows Settings: macOS hides the lantern when the menu bar has no room for it. macOS
+    /// can report a click on a notification as an opening too, and that click has its own purpose.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard !hasVisibleWindows else { return true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, Date().timeIntervalSince(store.lastNotificationClick) > 2 else { return }
+            showSettings()
+        }
+        return true
     }
 
     private func showInitialSetupIfNeeded() {

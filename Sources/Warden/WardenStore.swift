@@ -100,6 +100,7 @@ final class WardenStore: ObservableObject {
     /// Opens the menu bar menu, set by the app.
     var openMenu: (() -> Void)?
     var openTutorial: (() -> Void)?
+    var lastNotificationClick: Date { alerts.lastClick }
     private let usageHistory = UsageHistory()
     private let quotaLedger = QuotaLedger()
     private let activityLog = ActivityLog()
@@ -1070,6 +1071,7 @@ final class AlertEngine: NSObject, UNUserNotificationCenterDelegate {
     var onEvent: ((AutomationEvent) -> Void)?
     /// Opens the menu, for a notification that concerns no single session.
     var onOpenMenu: (() -> Void)?
+    private(set) var lastClick = Date.distantPast
     /// Interrupted sessions not alerted yet, with the time of the interruption.
     private var interruptions: [String: Date] = [:]
     /// Sessions alerted from a prompt Warden can answer, so the scan that sees the same prompt stays quiet.
@@ -1516,6 +1518,7 @@ final class AlertEngine: NSObject, UNUserNotificationCenterDelegate {
         let usageURL = response.notification.request.content.userInfo["usageURL"] as? String
         let action = response.actionIdentifier
         Task { @MainActor in
+            self.lastClick = Date()
             if let usageURL, action == UNNotificationDefaultActionIdentifier || action == "openUsage",
                ["https://claude.ai/new#settings/usage", "https://chatgpt.com/codex/settings/usage"].contains(usageURL),
                let url = URL(string: usageURL) { NSWorkspace.shared.open(url) }

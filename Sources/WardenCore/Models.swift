@@ -80,11 +80,12 @@ public struct UsageWindow: Codable, Equatable, Identifiable {
     /// Another account's limits start with its name: "work 5h", "work Fable 7d". Antigravity's limits are per model
     /// group: "Gemini 5h", and "AG 3P 7d" for the other companies' models it offers, which must not read like those
     /// companies' own limits. The menu gives a label 76 points, which "AG Gemini 5h" overflows.
-    public var rowLabel: String {
-        if provider == .antigravity {
-            return [scope == AntigravityStatus.thirdParty ? "AG 3P" : scope ?? "AG", shortLabel].joined(separator: " ")
-        }
-        return ([account ?? scope ?? provider.rawValue, account == nil ? nil : scope, shortLabel].compactMap { $0 }).joined(separator: " ")
+    public var rowLabel: String { "\(rowName) \(shortLabel)" }
+
+    /// The row's label without the period: "Claude", "Fable", "work", "Gemini".
+    public var rowName: String {
+        if provider == .antigravity { return scope == AntigravityStatus.thirdParty ? "AG 3P" : scope ?? "AG" }
+        return ([account ?? scope ?? provider.rawValue, account == nil ? nil : scope].compactMap { $0 }).joined(separator: " ")
     }
 
     /// Full name for sentences and alerts: "Claude 5h", "Claude Fable 7d", "Claude (work) 5h".

@@ -21,7 +21,6 @@ struct WardenSettings: View {
     @AppStorage("quietFrom") private var quietFrom = 22
     @AppStorage("quietUntil") private var quietUntil = 8
     @AppStorage("menuBarUsage") private var menuBarUsage = false
-    @AppStorage("menuBarWindow") private var menuBarWindow = "highest"
     @AppStorage("menuBarRemaining") private var menuBarRemaining = false
     @AppStorage("codexAccountUsage") private var codexAccountUsage = true
     @AppStorage("claudeAccountUsage") private var claudeAccountUsage = true
@@ -142,6 +141,32 @@ struct WardenSettings: View {
                 if choosing { DispatchQueue.main.async { reader.scrollTo("long-jobs", anchor: .top) } }
             }
         }
+    }
+
+    @ViewBuilder private var menuBarLimits: some View {
+        let chosen = MenuBarLimits.chosen(store.windows)
+        let subscriptions = MenuBarLimits.subscriptions(store.windows)
+        let singles = MenuBarLimits.singles(store.windows)
+        let names = (subscriptions + singles).filter { chosen.contains($0.id) }.map(\.name)
+        if store.windows.isEmpty {
+            LabeledContent("Limits", value: "None reported yet")
+        } else {
+            LabeledContent("Limits") {
+                Menu(names.isEmpty ? "None" : names.count > 3 ? "\(names.count) chosen" : names.joined(separator: ", ")) {
+                    Section("Fullest limit of each") { ForEach(subscriptions) { menuBarToggle($0, chosen: chosen) } }
+                    Section("One limit") { ForEach(singles) { menuBarToggle($0, chosen: chosen) } }
+                }
+                .fixedSize()
+            }
+        }
+    }
+
+    private func menuBarToggle(_ choice: MenuBarLimits.Choice, chosen: [String]) -> some View {
+        Toggle(choice.name, isOn: Binding(get: { chosen.contains(choice.id) }, set: { isOn in
+            let others = chosen.filter { $0 != choice.id }
+            UserDefaults.standard.set(isOn ? others + [choice.id] : others, forKey: "menuBarLimits")
+            store.objectWillChange.send()
+        }))
     }
 
     private var generalForm: some View {
@@ -340,22 +365,20 @@ struct WardenSettings: View {
             }
             Section("Menu Bar") {
                 Toggle(isOn: $menuBarUsage) {
-                    SettingLabel("Show a usage limit next to the icon",
-                                 detail: "The lantern counts sessions that are working or waiting for you, and turns solid when one needs you. This adds a percentage from the menu's Usage section.")
+                    SettingLabel("Show usage limits next to the lantern",
+                                 detail: "The lantern counts sessions that are working or waiting for you, and turns solid when one needs you. This adds the limits you choose, such as Claude 71% and Codex 10%.")
                 }
                 .onChange(of: menuBarUsage) { store.objectWillChange.send() }
                 if menuBarUsage {
-                    Picker("Limit", selection: $menuBarWindow) {
-                        Text("The fullest one").tag("highest")
-                        ForEach(store.windows) { window in Text(window.name).tag(window.id) }
-                    }
-                    .onChange(of: menuBarWindow) { store.objectWillChange.send() }
+                    menuBarLimits
                     Picker("Show", selection: $menuBarRemaining) {
                         Text("Used").tag(false)
                         Text("Remaining").tag(true)
                     }
                     .pickerStyle(.segmented)
                     .onChange(of: menuBarRemaining) { store.objectWillChange.send() }
+                    Text("macOS hides the lantern when the menu bar has no room for it. Open Warden again to come back to these settings.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
                 Toggle(isOn: $menuShowsUsage) {
                     SettingLabel("Show limits in the menu", detail: "The Usage section, with each limit window, its even-pace tick, and its reset.")

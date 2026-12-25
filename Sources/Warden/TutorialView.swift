@@ -45,6 +45,7 @@ struct TutorialView: View {
     @AppStorage("tutorialChapter") private var selected = Chapter.menu.rawValue
     @AppStorage("tutorialExplored") private var explored = ""
     @AppStorage("tutorialFinished") private var finished = false
+    @AppStorage("menuBarUsage") private var menuBarUsage = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var practice = 0
     @State private var practiceAnswer = ""
@@ -273,6 +274,10 @@ struct TutorialView: View {
                     LabeledContent(window.name, value: "\(Int(window.usedPercent))% used")
                 }
             }
+            Toggle(isOn: $menuBarUsage) {
+                SettingLabel("Show usage limits next to the lantern", detail: "For example, Claude 71% and Codex 10%. Choose which ones in Settings → General.")
+            }
+            .onChange(of: menuBarUsage) { store.objectWillChange.send() }
             lesson("Check before starting more work", "Work Planner compares 30, 60 and 120 minutes at different paces and margins. Each route includes its shared account quota. Read the evidence beside estimates.")
             Button("Open Work Planner…") { openPlanner(); markExplored() }.buttonStyle(.borderedProminent)
             lesson("Catch costly waits", "The menu shows approaching resets and Claude prompt-cache deadlines. Context, pace and heavy-session alerts help you act before work stalls.")

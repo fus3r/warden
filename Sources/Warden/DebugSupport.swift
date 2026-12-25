@@ -505,7 +505,7 @@ enum DebugSupport {
             UsageWindow(id: "Claude-seven_day", provider: .claude, label: "7d", usedPercent: 62,
                         resetsAt: now.addingTimeInterval(2 * 86_400), observedAt: now, evidence: .provider),
             UsageWindow(id: "Codex-primary", provider: .codex, label: "7d", usedPercent: 10,
-                        resetsAt: now.addingTimeInterval(5 * 86_400), observedAt: now.addingTimeInterval(-7200),
+                        resetsAt: now.addingTimeInterval(5 * 86_400), observedAt: now.addingTimeInterval(isBrief ? 0 : -7200),
                         evidence: .localLog, minutes: 10_080),
             UsageWindow(id: "Claude-fable", provider: .claude, label: "7d", usedPercent: 94,
                         resetsAt: now.addingTimeInterval(2 * 86_400), observedAt: now, evidence: .provider,

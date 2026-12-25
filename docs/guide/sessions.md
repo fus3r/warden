@@ -11,7 +11,18 @@ Click the lantern in the menu bar. Sessions waiting for you appear above running
 
 The number counts sessions working or waiting for you. The lantern lights while agents work, shows an exclamation mark when a session needs you, and dims while alerts are snoozed.
 
-**Settings → General** can add a usage percentage beside it: the fullest current limit or a limit you choose, shown as used or remaining.
+Turn on **Settings → General → Show usage limits next to the lantern** to keep your limits in view:
+
+<figure class="warden-bar-shot" markdown="span">
+![The lantern in the menu bar with 4 open sessions, Claude at 71% and Codex at 10%](../assets/screenshots/menu-bar.png)
+<figcaption>The lantern with two limits, on a MacBook with a notch. Sample readings.</figcaption>
+</figure>
+
+- Each subscription shows its fullest limit. Point at the lantern to see which one that is.
+- **Limits** lets you choose other subscriptions, single limits such as **Claude Fable 7d**, or **The fullest of all**. A subscription's number leaves out limits on one model, which have their own entry.
+- **Show** switches between what is used and what remains.
+
+Beside a notch the limits take two rows, because macOS hides a menu bar item it has no room for. If the lantern disappears anyway, open Warden again: its settings appear, and you can choose fewer limits.
 
 ## Find a session
 

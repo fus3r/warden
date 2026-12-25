@@ -30,7 +30,7 @@ See where your Claude Code and Codex limits go, by project and by day, and which
 </div>
 
 !!! info "About this beta"
-    **0.4.0 beta, build 15** follows [Antigravity](guide/connections.md#antigravity) sessions and limits, counts current models at their prices, and shows whole commands before you approve them. The [changelog](https://github.com/fus3r/warden/blob/main/CHANGELOG.md) lists the rest. Warden is not yet notarized by Apple; the [installation guide](getting-started.md#first-launch-of-this-beta) explains the first launch.
+    **0.4.0 beta, build 16** can show your Claude and Codex limits [beside the lantern](guide/sessions.md#read-the-lantern). Build 15 added [Antigravity](guide/connections.md#antigravity) sessions and limits, current model prices, and whole commands before you approve them. The [changelog](https://github.com/fus3r/warden/blob/main/CHANGELOG.md) lists the rest. Warden is not yet notarized by Apple; the [installation guide](getting-started.md#first-launch-of-this-beta) explains the first launch.
 
 ## Local monitoring, visible sources
 

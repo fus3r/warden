@@ -14,7 +14,7 @@ The menu's **Usage** section shows each reported window, its used percentage, an
 
 - A model can reach its own limit while the shared plan still has room.
 - A reading's source and age matter. When a read fails, Warden shows when the value was last reported.
-- Values older than 30 minutes do not drive forecasts or the menu bar percentage.
+- Values older than 30 minutes do not drive forecasts or appear beside the lantern.
 - A reported reset passing is provisional until a new reading confirms availability. A sudden drop is an **observed change**, not a promised provider schedule.
 - Banked Codex resets show the next expiry when the provider reports it; Warden does not spend them.
 

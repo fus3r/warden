@@ -102,6 +102,12 @@
   margin-top: 0;
 }
 
+/* The menu bar item, at about its real size. Its caption keeps the text width. */
+.md-typeset .warden-bar-shot img {
+  width: 136px;
+  margin-inline: auto;
+}
+
 .md-typeset .warden-settings-shot {
   max-width: 540px;
   margin-inline: auto;

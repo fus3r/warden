@@ -5,6 +5,7 @@ Start with **Settings → Setup**. It shows permissions, source coverage, login 
 ## The lantern or a session is missing
 
 - Check that Warden is open and look in the macOS menu bar, not the Dock.
+- macOS hides menu bar items it has no room for, often beside a MacBook's notch. Open Warden again and its settings appear. Show fewer [limits beside the lantern](../guide/sessions.md#read-the-lantern), or quit another menu bar app, to make room.
 - Start a current Claude Code or Codex session. Native ChatGPT and Claude chats outside coding sessions expose app presence only.
 - For Claude Code, check its connection. After moving Warden or updating Claude Code, use the offered repair.
 - For another account folder, choose **Settings → General → Add Account Folder…**. See [Connect your sessions](../guide/connections.md).

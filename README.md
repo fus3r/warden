@@ -26,7 +26,7 @@
 
 **Counts your tokens.** Tokens and requests per day, project, model and account for up to 90 days, with cache reads and writes apart. Export them to CSV, or add what the same tokens would cost at API prices. Enter the price of your plan, and Warden shows what each project took of it.
 
-**Warns you before you run out.** The menu marks where an even pace would put you and estimates when a window will be used up. The Work Planner checks whether there is room for a session of 30 minutes to two hours.
+**Warns you before you run out.** The menu marks where an even pace would put you and estimates when a window will be used up. The Work Planner checks whether there is room for a session of 30 minutes to two hours. The menu bar itself can show your limits, such as Claude 71% and Codex 10%.
 
 **Tells you who is waiting.** Sessions that need an approval or an answer come first, with an alert if you want one. Click a session to return to its terminal, or allow, deny and answer from the menu.
 

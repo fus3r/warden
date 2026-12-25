@@ -41,7 +41,7 @@ The default style uses a notification with the system sound. Voice lines are opt
 
 Global shortcuts are off by default. Enable one to open the menu and another to bring forward the session that has waited longest. They use macOS's hot key service and need no Accessibility permission.
 
-Settings can hide the menu's usage, recent-session, or alert sections. They can also add a current quota percentage beside the lantern.
+Settings can hide the menu's usage, recent-session, or alert sections. They can also [show your limits beside the lantern](sessions.md#read-the-lantern).
 
 ## Sounds and credits
 

@@ -90,25 +90,23 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let attention = store.attentionCount
         // Like a task count: sessions still in progress, whether working or waiting for you.
         let open = attention + store.activeCount
-        button.image = Lantern.image(attention > 0 ? .attention : open > 0 ? .working : .idle)
-        var parts: [String] = []
-        if open > 0 { parts.append("\(open)") }
+        let lantern = Lantern.image(attention > 0 ? .attention : open > 0 ? .working : .idle)
+        let count = open > 0 ? "\(open)" : nil
         let defaults = UserDefaults.standard
-        if defaults.bool(forKey: "menuBarUsage") {
-            // The chosen limit, or the fullest one. A value not reported for half an hour is left out.
-            let fresh = store.windows.filter { $0.isCurrent() }
-            let chosen = fresh.first { $0.id == defaults.string(forKey: "menuBarWindow") }
-            if let window = chosen ?? fresh.max(by: { $0.usedPercent < $1.usedPercent }) {
-                let used = Int(window.usedPercent.rounded())
-                parts.append(defaults.bool(forKey: "menuBarRemaining") ? "\(max(0, 100 - used))% left" : "\(used)%")
-            }
-        }
-        button.title = parts.isEmpty ? "" : " " + parts.joined(separator: " ")
+        let limits = !defaults.bool(forKey: "menuBarUsage") ? [] : MenuBarLimits.shown(
+            store.windows, chosen: MenuBarLimits.chosen(store.windows), remaining: defaults.bool(forKey: "menuBarRemaining"))
+        let room = limits.count > 1 ? MenuBarLimits.room : nil
+        let parts = room == nil ? [count].compactMap { $0 } + limits.map(\.text) : []
+        button.image = room.map {
+            MenuBarLimits.picture(lantern, count: count, limits: limits, font: button.font ?? .menuBarFont(ofSize: 0), room: $0)
+        } ?? lantern
+        button.title = parts.isEmpty ? "" : " " + parts.joined(separator: " · ")
         button.imagePosition = parts.isEmpty ? .imageOnly : .imageLeading
         // Snoozed alerts dim the item, as the system dims a menu bar item that is switched off.
         let snoozedUntil = store.snoozedUntil
         button.appearsDisabled = snoozedUntil != nil
         var summary = MenuFormat.summary(attention: attention, working: store.activeCount)
+        if !limits.isEmpty { summary += ". " + limits.map(\.detail).joined(separator: ", ") }
         if let snoozedUntil { summary += ". Alerts snoozed until \(MenuFormat.time(snoozedUntil))" }
         button.toolTip = summary
         button.setAccessibilityLabel("Warden, \(summary)")
