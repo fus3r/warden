@@ -1,6 +1,6 @@
 # Relay hosting
 
-Warden beta 11 and later include an encrypted agent relay for [following Linux agents after SSH expires](remote-ssh.md#follow-after-ssh-expires). Keep the included origin in host setup to use it. Shared free-plan quotas apply.
+Warden beta 11 and later include an encrypted agent relay for [following Linux agents after SSH expires](remote-ssh.md#follow-after-ssh-expires). Keep the included origin in host setup to use it. It runs on one free Cloudflare plan that everybody shares, with room for about ten hosts connected all day, so host your own for work that depends on it.
 
 Hosting your own relay is optional. The Cloudflare Worker carries agent observations. The Node relay carries agent observations and can also provide [phone access](phone.md#optional-self-hosted-relay). The public Mac beta offers local-network phone access; its included agent relay does not provide a phone page or phone notifications.
 
@@ -30,7 +30,7 @@ Use a Cloudflare account on the **Workers Free** plan. A personal server, domain
 
 One upload and one Mac read every twenty seconds use approximately **8,640 requests per continuously connected host per day**, excluding setup, retries and health checks. This is an arithmetic estimate. Multiple agent sessions on that host share its feed. Account request, CPU and storage-operation quotas still apply.
 
-The relay receives encrypted packets, without the decryption key or conversation content. Its SQLite Durable Object keeps routing-token hashes, connection challenges, preferences and liveness times. It replaces the latest encrypted packet per host, without a packet history. A fresh Mac challenge, pause or removal clears that packet; packets older than ninety seconds are deleted on the next feed read. Logs and application traces are disabled in the supplied configuration. Cloudflare handles traffic routing and can observe timing and packet sizes.
+The relay receives encrypted packets, without the decryption key or conversation content. Its SQLite Durable Object keeps routing-token hashes, connection challenges, preferences and liveness times. It replaces the latest encrypted packet per host, without a packet history. A fresh Mac challenge, pause or removal clears that packet; packets older than ninety seconds are deleted on the next feed read. Logs and application traces are disabled in the supplied configuration. Cloudflare and whoever runs the relay can observe IP addresses, timing and packet sizes.
 
 To retire your deployment, remove both its Worker and Durable Object namespace in Cloudflare. Deleting code alone does not remove the stored routing records.
 
@@ -64,4 +64,4 @@ Run `npm ci --ignore-scripts` and `npm test` from `Relay/`. Then pair the signed
 
 Local tests and a desktop browser do not establish mobile-data access or locked-screen delivery. The included public agent relay is separate from these phone checks.
 
-**Related:** [Remote agents](remote-ssh.md) · [Phone access](phone.md) · [Sources and privacy](../reference/privacy.md#optional-network-access)
+**Related:** [Remote agents](remote-ssh.md) · [Phone access](phone.md) · [Sources and privacy](../reference/privacy.md#network-access)

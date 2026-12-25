@@ -6,12 +6,12 @@ Your Claude Code, Codex and Antigravity sessions, in the macOS menu bar.
 <div class="warden-home" markdown="1">
 <div markdown="1">
 
-See which sessions are working or waiting for you, return to their terminals, and check context and quota readings before starting more work.
+See where your Claude Code and Codex limits go, by project and by day, and which session is waiting for you. Return to its terminal in a click, or answer from the menu.
 
 **macOS 14+ · Apple silicon and Intel**
 
 [Install Warden](getting-started.md){ .md-button .md-button--primary }
-[Download beta](https://github.com/fus3r/warden/releases){ .md-button }
+[Download](https://github.com/fus3r/warden/releases/latest/download/Warden.dmg){ .md-button }
 
 ## Find your next step
 
@@ -30,10 +30,10 @@ See which sessions are working or waiting for you, return to their terminals, an
 </div>
 
 !!! info "About this beta"
-    **0.4.0 beta, build 14** adds [Live Output](guide/sessions.md#follow-live-output), a window of read-only terminals for your active local agents. It supports [remote Linux agents](guide/remote-ssh.md), including an optional encrypted HTTPS feed that follows long runs after SSH expires, alongside the train-guard runtime and local-network phone access. It includes a hosted agent relay on shared free-plan quotas. It is not yet notarized by Apple; the [installation guide](getting-started.md#first-launch-of-this-beta) explains first launch. A phone relay is available for self-hosting, and is not included in this beta.
+    **0.4.0 beta, build 15** follows [Antigravity](guide/connections.md#antigravity) sessions and limits, counts current models at their prices, and shows whole commands before you approve them. The [changelog](https://github.com/fus3r/warden/blob/main/CHANGELOG.md) lists the rest. Warden is not yet notarized by Apple; the [installation guide](getting-started.md#first-launch-of-this-beta) explains the first launch.
 
 ## Local monitoring, visible sources
 
-Monitoring and history stay on your Mac. Warden does not read provider credentials. Readings distinguish provider values, local logs, estimates, and unavailable information. [Sources and privacy](reference/privacy.md) explains what is read, stored, and shared with optional integrations.
+Your history stays on your Mac. Warden has no account or analytics and does not read provider credentials. Readings distinguish provider values, local logs, estimates, and unavailable information. [Sources and privacy](reference/privacy.md) explains what is read, stored, and shared with optional integrations.
 
 Building from source? Start with [Build and contribute](development.md).

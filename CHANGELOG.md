@@ -1,14 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 beta (build 15)
 
-- Follow Antigravity sessions after connecting it in Settings: the CLI's status line reports context, plan limits per model group and approvals waiting, and hooks report turns in the CLI and the Antigravity app. Warden never runs `agy` or contacts Google.
-- Resume an ended Antigravity CLI conversation in a new Terminal tab.
+- Follow Antigravity sessions after connecting it in Settings: the CLI's status line reports context, plan limits per model group and approvals waiting, and hooks report turns in the CLI and the Antigravity app. An ended CLI conversation reopens in a new Terminal tab.
 - Read Claude limits again every ten minutes, including the Fable limit. Since Claude Code keeps a separate sign-in for a folder named in `CLAUDE_CONFIG_DIR`, the default account now runs without it, which also fixes resuming its sessions.
 - Stop idle sessions' status lines from starting a limit window again: a reading is dated by its session's last answered request, a reset inside a window keeps one period, and repeats of past weeks are removed once.
-- Price Claude Fable 5.2, Sonnet 5.5 and Haiku 5.5 and OpenAI's current models, so Codex use has an API value.
-- Count Codex and Claude Fast mode apart at twice the price, leave Codex auto-review out of plan limits, and weigh Claude Fable 5.2 as the plan meters it.
+- Price current Claude and OpenAI models, count Codex and Claude Fast mode apart at twice the price, leave Codex auto-review out of plan limits, and weigh Claude Fable 5.2 as the plan meters it.
 - Read compressed Codex logs with the `zstd` tool when it is installed.
+- Show the whole command, or a tool's arguments, before you approve it. Longer ones say how much is left out.
+- Keep quiet when Warden.app is deleted without disconnecting: its hooks no longer report errors in Claude Code and Antigravity, and your own status line runs again. If you connected an earlier version, disconnect and connect once more to get these hooks.
+- Keep a settings file that is a link, as in a dotfiles folder, linked and private.
+- Find `claude` and `codex` installed through nvm, fnm, Volta, mise, asdf or pnpm, and stop waiting for a command that does not answer.
+- Leave backup copies of an account folder alone, and refuse to connect while Warden runs from its disk image.
+- Fix the phone example script, which could send a file from your Mac when an alert started with `@`. If you added it before, delete `notify-phone.sh` and add it again.
+- Open a link in Live Output only when the file behind it is a document, refuse to type a folder name with control characters into Terminal, and ignore impossible numbers from a remote host.
+- Fix the Docker image of the self-hosted relay, which did not start.
+- Offer the download under one name, `Warden.dmg`, signed without a certificate. Working with the lid closed needs one, so downloads no longer include it, and macOS may ask again before Warden can control Terminal.
 
 ## 0.4.0 beta (build 14)
 

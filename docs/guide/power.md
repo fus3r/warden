@@ -3,8 +3,8 @@
 Configure **Settings → Power** to keep the Mac available while work needs it. Idle sleep prevention and closed-lid protection are separate options.
 
 <figure class="warden-settings-shot" markdown="span">
-[![Warden Power settings with Keep Awake, the battery reserve, and the optional closed-lid service.](../assets/screenshots/power.png)](../assets/screenshots/power.png)
-<figcaption>Power settings in the preview build. A preview cannot authorize the closed-lid service.</figcaption>
+[![Warden Power settings with Keep Awake, the battery reserve, and closed-lid work marked as not available in this build.](../assets/screenshots/power.png)](../assets/screenshots/power.png)
+<figcaption>Power settings in a build without the closed-lid service, as in the downloads.</figcaption>
 </figure>
 
 ## Prevent idle sleep
@@ -17,13 +17,16 @@ By default, protection uses the power adapter only. Optional battery use stops a
 
 ## Keep working with the lid closed
 
-1. In the signed release app, turn on **Keep working with the lid closed**.
+!!! note "Not in the downloads yet"
+    macOS accepts this service only from an app signed with an Apple developer certificate. The downloads are not, so **Closed Lid** says it is not available. It works in an app you [build](../development.md) with your own Apple Development or Developer ID identity.
+
+1. In such a build, turn on **Keep working with the lid closed**.
 2. Approve Warden in **System Settings → General → Login Items & Extensions** if macOS asks.
 3. Check that Warden reports active protection, then test a disposable job on your Mac.
 
 This optional service temporarily applies `pmset -a disablesleep 1`, which also disables **Sleep** in the Apple menu. Use a ventilated surface and keep the Mac out of a bag. An already-disabled system setting is left alone.
 
-Registration, macOS approval, and active protection are separate states. If the service stops confirming protection, Warden stops showing it as active. Preview and ad-hoc builds cannot authorize it.
+Registration, macOS approval, and active protection are separate states. If the service stops confirming protection, Warden stops showing it as active. Preview builds and builds without a certificate cannot authorize it.
 
 ### Sleep after the work finishes
 

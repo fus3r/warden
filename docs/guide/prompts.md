@@ -1,6 +1,6 @@
 # Approvals and questions
 
-Supported prompts appear under **Needs You** with the command, file, or question you need to review. Answer from Warden or the terminal: the provider takes the first answer and withdraws the prompt from the other view.
+Supported prompts appear under **Needs You** with the command, file, or question you need to review. The row shows its start; point at **Allow** to read all of it. A command longer than 4,000 characters shows its start and end, and says how much is left out. Answer from Warden or the terminal: the provider takes the first answer and withdraws the prompt from the other view.
 
 ## Choose an answer
 

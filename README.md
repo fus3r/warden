@@ -1,41 +1,66 @@
 <div align="center">
-  <img src="docs/assets/warden_logo.png" width="96" height="96" alt="Warden lantern logo">
+  <img src="docs/assets/warden_logo.png" width="96" height="96" alt="Warden's lantern">
   <h1>Warden</h1>
-  <p>Your Claude Code, Codex and Antigravity sessions, in the macOS menu bar.</p>
+  <p><strong>See where your Claude Code and Codex limits go, and which session needs you.</strong><br>
+  A free, open-source app for the macOS menu bar. It follows Antigravity too.</p>
   <p>
-    <a href="https://github.com/fus3r/warden/releases"><strong>Download for macOS</strong></a> ·
+    <a href="https://github.com/fus3r/warden/releases/latest/download/Warden.dmg"><strong>Download for macOS</strong></a> ·
     <a href="https://warden.readthedocs.io/en/latest/">Documentation</a> ·
     <a href="CHANGELOG.md">Changelog</a>
   </p>
-  <p>macOS 14+ · Apple silicon and Intel · <a href="LICENSE">MIT</a></p>
+  <p><sub>macOS 14 or later, Apple silicon and Intel. Not notarized yet, so macOS stops the first launch: click <b>Done</b>,<br>
+  then <b>System Settings › Privacy &amp; Security › Open Anyway</b>. Only once per download.</sub></p>
 </div>
 
-![Warden product illustration: a glowing lantern, coding terminals and a menu bar preview.](docs/assets/warden_banner.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/limits-dark.png">
+    <img src="docs/assets/screenshots/limits.png" width="720" alt="Warden's Limits report: 62% of the weekly Claude limit used, split among the projects storefront, research and website, with their share for each of the last 30 days">
+  </picture>
+  <br><sub>The Limits report, with sample data.</sub>
+</p>
 
-<p align="center"><sub>Product illustration. <a href="https://warden.readthedocs.io/en/latest/guide/sessions/">See the native menu →</a></sub></p>
+## What Warden does
 
-## Features
+**Shows where a limit went.** Claude and OpenAI report one percentage for your whole account. Each time it rises, Warden splits the rise among the projects and sessions that were using tokens, so you can see what took your 5-hour window or your week. Use from the web or another computer stays visible as such.
 
-- **Know when you're needed.** Get alerts for approvals, questions, failures and completed turns. Answer supported prompts from the menu.
-- **Return to your session.** Open the right terminal or resume where you left off.
-- **Follow remote agents.** Monitor Linux sessions from your Mac, including after SSH expires through an optional encrypted HTTPS feed. Start a temporary collector during one login, without installing Warden on the server. [Remote setup](https://warden.readthedocs.io/en/latest/guide/remote-ssh/).
-- **Follow context and usage.** Check quotas, reset readings, local history and work planning. Sources and estimates are clearly labeled.
-- **Supervise long jobs.** Built-in [train-guard](https://github.com/fus3r/train-guard) pauses supervised jobs on battery and lowers their priority when the battery is warm.
+**Counts your tokens.** Tokens and requests per day, project, model and account for up to 90 days, with cache reads and writes apart. It can add what the same tokens would cost at API prices, and what a point of your weekly limit costs on your plan. Everything exports to CSV.
 
-Optional extras: [Keep Awake](https://warden.readthedocs.io/en/latest/guide/power/), [local phone access](https://warden.readthedocs.io/en/latest/guide/phone/) and [widgets](https://warden.readthedocs.io/en/latest/guide/sessions/#widgets).
+**Warns you before you run out.** The menu marks where an even pace would put you and estimates when a window will be used up. The Work Planner checks whether there is room for the next hour or two.
 
-History stays on your Mac. Optional remote monitoring brings filtered states and counters to the same menu. The included HTTPS relay receives encrypted metadata, without conversation content or the decryption key; shared free-plan quotas apply. Warden does not read provider credentials. [Sources and privacy →](https://warden.readthedocs.io/en/latest/reference/privacy/)
+**Tells you who is waiting.** Sessions that need an approval or an answer come first, with an alert if you want one. Click a session to return to its terminal, or allow, deny and answer from the menu.
+
+**Keeps you in reach.** Watch what every agent is doing in read-only panes, follow agents on Linux servers over SSH, answer from a phone on the same Wi-Fi, keep the Mac awake while agents work, and pause long jobs on battery with [train-guard](https://github.com/fus3r/train-guard). All of these are optional.
+
+<p align="center">
+  <img src="docs/assets/screenshots/menu.png" width="330" alt="Warden's menu: a Claude session waiting for approval with Allow and Deny below it, two working sessions with their context, and the Claude and Codex limits with their resets">
+  <br><sub>The menu, with sample sessions.</sub>
+</p>
+
+| | Claude Code | Codex | Antigravity |
+| --- | --- | --- | --- |
+| Sessions and alerts | ✓ | ✓ | Once connected |
+| Context use | Exact once connected | Estimated | Exact, in the CLI |
+| Plan limits | ✓ | ✓ | While its CLI is open |
+| Token history and limits by project | ✓ | ✓ | – |
+| Answer approvals from Warden | Once connected | [Terminal sessions](https://warden.readthedocs.io/en/latest/guide/prompts/#codex) | – |
+
+The split by project and the API prices are estimates, and Warden labels them as such. [How limits are divided →](https://warden.readthedocs.io/en/latest/guide/history/#limits)
 
 ## Install
 
-1. Download the **Warden DMG** from [Releases](https://github.com/fus3r/warden/releases).
-2. Drag Warden into Applications and open it.
-3. Follow the interactive guide from the lantern in your menu bar.
+1. Open [Warden.dmg](https://github.com/fus3r/warden/releases/latest/download/Warden.dmg) and drag Warden into Applications.
+2. Open it. macOS says it cannot check the app, because this beta is not notarized by Apple. Click **Done**, then open **System Settings › Privacy & Security** and click **Open Anyway**.
+3. Look for the lantern in the menu bar. Your recent Claude Code and Codex sessions are already there, and a short guide shows the rest.
 
-No Python or Xcode installation is needed. **This beta is not yet notarized**; macOS may require **Privacy & Security → Open Anyway**. See the [installation guide](https://warden.readthedocs.io/en/latest/getting-started/).
+Exact context and answers for Claude Code, and everything for Antigravity, need **Connect** in Settings. Warden shows what it will add to their settings files, keeps a backup, and **Disconnect** takes it out again.
 
-## Contributing
+## Privacy
 
-[Report a bug](https://github.com/fus3r/warden/issues/new?template=bug.yml) or see the [development guide](https://warden.readthedocs.io/en/latest/development/) to build, test and contribute.
+Warden has no account, no analytics and no update check, and your history stays on your Mac. It reads the session logs that Claude Code and Codex already keep there. It never reads your sign-ins or API keys: for your limits, it asks your own `claude` and `codex` commands, which contact Anthropic and OpenAI as they always do. Remote hosts, phone access, status pages and scripts connect only once you set them up. [What Warden reads, stores and sends →](https://warden.readthedocs.io/en/latest/reference/privacy/)
 
-[MIT license](LICENSE). Bundled sounds and dependencies retain their [own licenses and credits](NOTICE.md).
+## Build and contribute
+
+The [development guide](https://warden.readthedocs.io/en/latest/development/) covers building from source and the tests. Bug reports and small pull requests are welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md), or [report a problem](https://github.com/fus3r/warden/issues/new?template=bug.yml).
+
+Warden is a beta made by one person, and it is not affiliated with Anthropic, OpenAI or Google. [MIT license](LICENSE); bundled sounds and dependencies keep [their own](NOTICE.md).

@@ -31,7 +31,7 @@ A successfully submitted test does not prove that macOS displayed a banner. See 
 
 ## Quotas or predictions are unavailable
 
-Check the reading's source and age. Enable account usage reads in **Settings → General** if desired, and verify the CLI's own sign-in in its normal interface. Warden does not need your credentials.
+Check the reading's source and age. Enable account usage reads in **Settings → General** if desired, and verify the CLI's own sign-in in its normal interface. If Settings says that no `claude` or `codex` command was found, install the command-line tool or start a connected session in a terminal. Warden does not need your credentials.
 
 The planner needs three readings over at least ten minutes with a measurable change. A reset or long gap starts learning again; it does not forecast beyond a reset. Missing prices affect API equivalents, not token totals. See [Context and quotas](../guide/limits.md) and [Work Planner](../guide/planner.md).
 
@@ -43,7 +43,7 @@ If the command is missing just after installation, open a new terminal and check
 
 ## The Mac sleeps or the lid stops work
 
-Check **Settings → Power** for the actual protection state, battery reserve, and power-source preference. Idle Keep Awake does not cover closing the lid. Closed-lid work needs the signed release app, the optional service, macOS approval, and verification on your Mac.
+Check **Settings → Power** for the actual protection state, battery reserve, and power-source preference. Idle Keep Awake does not cover closing the lid. Closed-lid work is [not in the downloads](../guide/power.md#keep-working-with-the-lid-closed); it needs a build signed with an Apple certificate, the optional service, macOS approval, and verification on your Mac.
 
 If service protection cannot be confirmed, Warden stops reporting it as active. See [Keep Awake](../guide/power.md).
 

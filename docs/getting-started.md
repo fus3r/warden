@@ -4,15 +4,15 @@ Install the app, open the lantern menu, and follow the built-in guide. Warden re
 
 ## Install on your Mac
 
-1. Download the **Warden DMG** from [GitHub Releases](https://github.com/fus3r/warden/releases).
-2. Open the DMG and drag **Warden** into **Applications**.
+1. Download [**Warden.dmg**](https://github.com/fus3r/warden/releases/latest/download/Warden.dmg).
+2. Open it and drag **Warden** into **Applications**.
 3. Open Warden. Look for the lantern in your menu bar.
 
-The ZIP is an alternative to the DMG. Both contain the app and its train-guard runtime. No Python, Xcode, or personal server is needed.
+Drag it there before connecting anything: Warden cannot add its hooks while it runs from the disk image. The [release](https://github.com/fus3r/warden/releases/latest) also has a ZIP. Both contain the app and its train-guard runtime. No Python, Xcode, or personal server is needed.
 
 ### First launch of this beta
 
-This beta is not notarized by Apple. If macOS says it cannot verify the developer or check the app for malicious software, dismiss that message. For the copy downloaded from the official release, go to **System Settings → Privacy & Security → Open Anyway**, then confirm Warden. Follow [Apple's instructions](https://support.apple.com/102445).
+This beta is not notarized by Apple, so macOS does not open it the first time and says it could not verify the app. Click **Done**, not **Move to Trash**. Then go to **System Settings → Privacy & Security**, scroll down to the message about Warden, choose **Open Anyway**, and confirm with your password. [Apple describes the same steps](https://support.apple.com/102445). You do this once for each version you download.
 
 Do not disable Gatekeeper or remove quarantine in Terminal. If macOS says the app is damaged or will damage your computer, stop installing and [report the message](https://github.com/fus3r/warden/issues).
 
@@ -52,14 +52,15 @@ Each is optional. Start with a coding session and add the extras when you need t
 
 ## Update or uninstall
 
-To update, quit Warden, replace the app in Applications, then reopen it. Settings and history are retained.
+Warden does not check for updates. To update, quit it, replace the app in Applications, then open it as you did the first time. Settings and history are kept. macOS may ask again before Warden can control Terminal.
 
 Before uninstalling:
 
-1. Disconnect Claude Code and turn off **Open at Login**.
-2. If enabled, disable the closed-lid service in **Settings → Power**.
-3. To remove Warden's train-guard installation, wait for supervised jobs to finish and choose **Remove…** in Settings. It can also remain installed separately.
-4. Remove Warden.app and the optional VS Code companion.
+1. In **Settings → General**, disconnect Claude Code, Antigravity and any other connected account.
+2. In **Settings → SSH**, remove your hosts. This also stops a collector you started for HTTPS monitoring.
+3. Turn off **Open at Login**, and the closed-lid service if you enabled it.
+4. To remove Warden's train-guard installation, wait for supervised jobs to finish and choose **Remove…** in Settings. It can also remain installed separately.
+5. Remove Warden.app and the optional VS Code companion.
 
 See [Data locations](reference/privacy.md#data-locations) to remove collected data.
 

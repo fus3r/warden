@@ -1,4 +1,4 @@
-WARDEN @VERSION@ (BUILD @BUILD@) — PUBLIC BETA
+WARDEN @VERSION@ (BUILD @BUILD@), PUBLIC BETA
 
 For Apple silicon and Intel Macs running macOS 14 or later.
 Warden lives under the lantern icon in your menu bar.
@@ -8,16 +8,15 @@ No Warden subscription, personal server, Xcode or Python installation is needed.
 
 INSTALL
 
-1. Download the Warden DMG or ZIP from https://github.com/fus3r/warden/releases .
-   Open the DMG, or extract the ZIP.
+1. Open the DMG, or extract the ZIP.
 2. If Warden is already running, quit it from its menu.
 3. Drag Warden.app into Applications, then open that copy.
 
 This beta is not notarized by Apple.
-If macOS says it cannot verify the developer or check the app for malicious
-software, dismiss the message. To allow the copy you downloaded from the
-official release: System Settings → Privacy & Security → Open Anyway,
-then confirm Warden. This permission applies to this app.
+macOS does not open it the first time and says it could not verify the app.
+Click Done, then go to System Settings → Privacy & Security, choose Open
+Anyway next to the message about Warden and confirm. Do this only for a copy
+from https://github.com/fus3r/warden/releases .
 Do not disable Gatekeeper or remove quarantine in Terminal.
 If the message says the app is damaged or will damage your computer, stop
 installing it and report the message: https://github.com/fus3r/warden/issues .
@@ -30,8 +29,9 @@ GET STARTED (ABOUT TEN MINUTES)
    exercise; it runs no command. Reopen it with Interactive Guide… in Warden's menu.
 2. Start a Claude Code or Codex session in your usual terminal. Confirm that
    it appears in Warden and clicking it brings you back to the right window.
-3. For Claude Code, use Connect… in the guide. Warden shows the changes before
-   applying them and backs up existing settings.
+3. For Claude Code, use Connect… in the guide, once Warden is in Applications.
+   It shows the changes before applying them and backs up existing settings.
+   Antigravity has its own Connect button in Settings → General.
 4. Choose notifications in Settings → Setup, then try the notification test.
    Explore History and Work Planner after working for a while.
 
@@ -50,8 +50,9 @@ files, packages or services on the server. Run agents in tmux or screen so
 they survive logout. The server needs Python 3.8+, system OpenSSL, outbound
 HTTPS and permission for detached processes. Keep Warden open and the Mac
 awake for alerts. Returning to a terminal still uses normal SSH authentication.
-The relay receives encrypted metadata only, without the decryption key or
-conversation content. Shared free-plan limits apply.
+The relay cannot read what it passes on; it sees IP addresses, access tokens
+and timing. The included one is run by Warden's developer on a free plan with
+room for about ten hosts in all. You can host your own.
 Guide: https://warden.readthedocs.io/en/latest/guide/remote-ssh/
 
 TRAIN-GUARD (OPTIONAL)
@@ -73,8 +74,8 @@ awake. Settings → Phone guides you through the HTTPS profile and QR pairing.
 Mobile-data access and hosted-relay notifications are not enabled in this beta.
 
 Configure Keep Awake in Settings → Power. Keep the lid open for a first test.
-Closed-lid operation requires separate macOS approval and must be verified
-on the target Mac with a disposable job.
+Working with the lid closed needs an app signed with an Apple developer
+certificate and is not available in this download.
 
 REPORT A PROBLEM
 
@@ -87,9 +88,9 @@ complete logs or pairing links.
 
 UNINSTALL
 
-To take a break, quit Warden from its menu. Before removing it, disconnect
-Claude Code and turn off Open at Login in Settings. If you enabled the
-closed-lid service, disable it in Power before deleting the app.
+To take a break, quit Warden from its menu. Before removing it, open Settings:
+disconnect Claude Code, Antigravity and any other connected account in
+General, remove your hosts in SSH, and turn off Open at Login in Setup.
 If you installed train-guard, wait until supervised jobs finish and use its
 Remove… button; it can also remain installed separately.
 You can then remove Warden.app and the optional VS Code companion.

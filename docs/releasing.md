@@ -16,7 +16,9 @@ The runtime path must contain `source.json` and `TrainGuard.app`. Omit it to bui
 
 `package-beta.sh` runs the Swift and extension tests, builds the universal app, packages the VS Code companion and makes a DMG and ZIP. It verifies the signatures after extraction and records the source revision, executable hashes and train-guard wheel digest in `manifest.json`. Output goes to `build/downloads/<version>-<build>/`.
 
-The beta is **not notarized**. Its guide describes Apple's per-app opening procedure. The script never uploads or publishes. Create a GitHub prerelease for the matching source commit and upload the files in the output directory. Confirm the release downloads work without a GitHub account. The English download page in `website/index.html` is ready for separate hosting; no site deployment is configured.
+The beta is **not notarized**. Its guide describes Apple's per-app opening procedure. It is signed ad hoc, because an Apple Development certificate writes its owner's email address into every signed file; the script refuses such a signature. The script never uploads or publishes.
+
+Create a GitHub release for the matching source commit, tagged `v<version>-beta.<build>`, and upload the files in the output directory. Publish it as the latest release rather than a prerelease: the README and the documentation link to `releases/latest/download/Warden.dmg`. Confirm that link works without a GitHub account. The English download page in `website/index.html` is ready for separate hosting; no site deployment is configured.
 
 ## Notarized distribution
 

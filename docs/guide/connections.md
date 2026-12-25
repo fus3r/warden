@@ -16,11 +16,11 @@ For agents running on a Linux server, use **Settings → SSH**. See [Remote agen
 3. Review the proposed changes, then connect.
 4. Send a prompt in Claude Code and check that Warden shows the session.
 
-Warden adds a status line and lifecycle hooks to the account's `settings.json`. It preserves unrelated settings and an existing custom status line: the bridge runs your command with the same input and prints its output.
+Warden adds a status line and lifecycle hooks to the account's `settings.json`. It preserves unrelated settings and an existing custom status line: the bridge runs your command with the same input and prints its output. The file is written again with its keys in alphabetical order.
 
 Before changing the file, Warden saves the original as `settings.warden-backup.json` and the state before each change as `settings.warden-previous.json`. For the default account, these live in `~/.claude/`.
 
-**Disconnect** removes Warden's hooks and restores the custom status line. If the app moves or Claude Code gains new hook events, the menu can offer to repair the connection. Warden adds only events supported by the installed Claude Code version.
+**Disconnect** removes Warden's hooks and restores the custom status line. If the app moves or Claude Code gains new hook events, the menu can offer to repair the connection. Warden adds only events supported by the installed Claude Code version. If Warden.app is deleted without disconnecting, its hooks do nothing and your own status line runs again.
 
 The bridge records context, limit readings, event types, session titles, and process/terminal identifiers. It does not store prompts or replies. Approval records keep only the tool name; failure records keep only the error type.
 
@@ -49,13 +49,13 @@ The CLI runs its status line each time a session's state changes. That gives War
 
 The bridge records context, limit readings, event types, conversation titles, and process identifiers. It does not store prompts, replies, or the account email and plan that the status line also carries. Answer approvals in Antigravity itself: Warden alerts you but cannot answer them.
 
-Warden never runs `agy` and never contacts Google. Antigravity's terms do not allow other software to use its sign-in, so everything comes from the status line and hooks Antigravity runs itself. Headless `agy -p` runs start no status line.
+Warden never contacts Google, and runs `agy` only when you reopen an ended conversation, in Terminal. Antigravity's terms do not allow other software to use its sign-in, so every reading comes from the status line and hooks Antigravity runs itself. Headless `agy -p` runs start no status line.
 
 ## VS Code companion
 
 The optional companion selects the exact integrated terminal and window, including terminals in editor tabs and windows for other projects.
 
-1. Download **`warden-terminal.vsix`** from [Warden Releases](https://github.com/fus3r/warden/releases).
+1. Download **`warden-terminal.vsix`** from [the latest release](https://github.com/fus3r/warden/releases/latest).
 2. In VS Code, choose **Extensions → … → Install from VSIX…**.
 3. If VS Code requests a reload, wait until your sessions can be interrupted.
 4. Click a local session under **Working**, then click **Open Conversation** and check that its terminal comes forward.
@@ -64,7 +64,7 @@ Without the companion, Warden activates the live host app. From a source checkou
 
 ## Several accounts
 
-Warden discovers account folders beside the defaults, such as `~/.claude-work` and `~/.codex-personal`, when they hold session logs. Use **Settings → General → Add Account Folder…** for folders elsewhere, including those selected with `CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
+Warden discovers account folders beside the defaults, such as `~/.claude-work` and `~/.codex-personal`, when they hold sessions of their own. A copy of an account folder, such as a backup, is read for history but its account is not asked for limits. Use **Settings → General → Add Account Folder…** for folders elsewhere, including those selected with `CLAUDE_CONFIG_DIR` or `CODEX_HOME`.
 
 Each account keeps its own sessions, limits, history, and Claude Code connection. Named accounts prefix their limits, such as **work 5h**. Connecting one Claude account changes only that account's settings file.
 

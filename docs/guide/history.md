@@ -14,7 +14,7 @@ Open **History** from the menu. Its three reports answer different questions: ho
 3. Select a day to inspect input, cache writes, cache reads, and output.
 4. Export the current selection to CSV. Rankings and export follow the selection.
 
-The cache percentage uses recorded input; it does not measure subscription savings. Missing days may have no available records. The initial read includes logs changed in the last five weeks; collected totals are retained for 90 days, even if the provider later removes a log. Codex compresses older logs with zstd; Warden reads those with the `zstd` tool when it is installed, as with `brew install zstd`, and without it leaves them out. Fast mode use is listed apart, as `gpt-6.2-sol[fast]`, at twice the standard price.
+The cache percentage uses recorded input; it does not measure subscription savings. Missing days may have no available records. The initial read includes logs changed in the last five weeks; collected totals are retained for 90 days, even if the provider later removes a log. Codex compresses older logs with zstd; Warden reads those with the `zstd` tool when it is installed, as with `brew install zstd`, and without it leaves them out. Fast mode use is listed apart, as `gpt-6.2-sol[fast]`, at twice the standard price. Codex Ultrafast is counted at the standard price, so its cost is understated.
 
 !!! note "API price equivalents are optional"
     Enable them in **Settings → Usage** to compare recorded tokens at public API prices. These amounts are estimates, not subscription charges or an invoice. Unknown prices remain unavailable; partial amounts identify what they exclude.
@@ -23,7 +23,7 @@ The cache percentage uses recorded input; it does not measure subscription savin
 
 <figure markdown="span">
 [![The Limits report showing the current weekly window, quota points by project, and points per day.](../assets/screenshots/limits.png)](../assets/screenshots/limits.png)
-<figcaption>The top of the Limits report, with sample quota allocation. The provider reports the account total; project shares are estimates.</figcaption>
+<figcaption>The top of the Limits report, with sample data and a plan price entered in Settings. The provider reports the account total; project shares are estimates.</figcaption>
 </figure>
 
 Limits tracks each 5-hour, weekly, and model window. When the reported percentage rises, Warden splits that rise among sessions with recorded token use since the previous reading, weighted by API list prices and by how the plan meters each model: Fast mode counts twice, Codex's auto-review does not count, as OpenAI states, and Claude Fable 5.2 counts about 2.9 times its list price against Claude Opus 5.5, as fitted to one account's 5-hour windows. This approximates how the plan was used; providers report only an account total.

@@ -1,6 +1,6 @@
 # Sources and privacy
 
-Warden monitors coding activity on the Mac and optionally on Linux hosts you connect over SSH, and labels the evidence behind it. It does not inspect screen contents, browser tabs, API keys, or account cookies, and does not read provider credentials.
+Warden monitors coding activity on the Mac and optionally on Linux hosts you connect over SSH, and labels the evidence behind it. It does not inspect screen contents, browser tabs, API keys, or account cookies, and does not read provider credentials. It has no account, analytics, or update check.
 
 ## Current coverage
 
@@ -25,7 +25,7 @@ Session scans run every eight seconds. They consider at most 28 recent Claude lo
 
 A session counts as running while its agent process lives. A quiet transcript during a long reasoning step does not itself mark the session inactive.
 
-For Antigravity, Warden reads no session logs during scans. When a turn stops, the bridge reads at most the last 512 KB of that session's transcript to tell a question from a finished task, and keeps neither the reply nor its text. It never runs `agy` and sends nothing to Google.
+For Antigravity, Warden reads no session logs during scans. When a turn stops, the bridge reads at most the last 512 KB of that session's transcript to tell a question from a finished task, and keeps neither the reply nor its text. It sends nothing to Google and runs `agy` only when you reopen an ended conversation, in Terminal.
 
 The SSH collector uses the same head/tail sizes, widens unresolved tails to at most 8 MB, and caches unchanged files. It sends at most 84 logs in a 2 MB snapshot. Message text, tool arguments/results and unknown payload fields are removed on the remote host before transmission. Session titles and project paths are metadata and do cross SSH. See [Remote agents over SSH](../guide/remote-ssh.md) for observation limits.
 
@@ -37,6 +37,7 @@ Warden data lives under `~/Library/Application Support/Warden` unless listed oth
 
 | Data | Location | Retention or contents |
 | --- | --- | --- |
+| Session counts for status bars | `state.json` | How many sessions work and wait; no titles or folders |
 | Bridge status and latest session events | `status/`, `events/` | Status older than seven days and events older than two days are removed; no stored prompts or replies |
 | Latest limit readings | `usage.json` | Last reported value of each window |
 | Token history and read positions | `usage-active.json`, `usage-archive.json` | Daily provider, model, project, and token totals for 90 days; no conversation text |
@@ -50,30 +51,41 @@ Warden data lives under `~/Library/Application Support/Warden` unless listed oth
 | Local phone access | `Phone/certificate.json`, `Phone/devices.json` | Server certificate and key, and paired device secret hashes; owner-only access |
 | Relay phone devices | `Phone/remote-devices.json` | Private device credentials with owner-only access; prompt content stays in memory |
 | Widgets | `Widget/snapshot.json` | Folder names, providers, states, tool names, and limits; no session titles, commands, or questions |
+| Working folders | `CLI/`, `editor-focus/` | An empty folder the provider CLIs start in, and short-lived requests to the VS Code companion |
 | Custom sounds and scripts | `Sounds/`, `Automations/` | Files you add; latest automation results stay in memory |
 
-Plan prices stay in Warden's preferences. The start of an absence and a provider incident summary stay in memory. Exported CSV reports can contain full project paths.
+Without a name of its own, a Claude session is titled with the start of its last prompt. That title stays in memory and in notifications, and is sent to a phone you pair; scripts get the folder instead. Plan prices stay in Warden's preferences. The start of an absence and a provider incident summary stay in memory. Exported CSV reports can contain full project paths.
 
 train-guard stores its managed runtime under `~/.local/share/train-guard`, its command link under `~/.local/bin`, and state/logs under `~/.train-guard`. Warden reads active guard records and ignored-agent lists; a session exception writes its ID, agent, and folder name to that list. Earlier shell installations use `~/.claude/tools/train-guard`.
 
 All-jobs exceptions write only an enabled flag and an optional expiry time to `~/.train-guard/global-override.json`; the usual policy and per-session exceptions remain intact. Reset reminders entered from Usage keep the provider, account label, and expiry date in Warden's local preferences. Provider reset availability comes from Codex's CLI; Warden does not read browser cookies or credentials.
 
-## Optional network access
+## Network access
+
+Two reads are on from the first launch, through the provider commands you already use:
+
+| Read | What happens |
+| --- | --- |
+| Limits, every ten minutes and when the menu opens | Warden starts your `claude` and `codex` commands, which ask their provider for your usage with their own sign-in. No prompt is sent and no model runs. **Settings → General** has a switch for each |
+| Claude's session list, while Claude Code runs | Warden runs `claude agents --json` once a minute and when the menu opens |
+
+A started command behaves as in your terminal: it can send its usual start-up traffic, including the provider's own telemetry, and updates its own files, such as `~/.claude.json`. Warden runs neither command for an account folder that looks like a copy of another.
+
+Everything else waits until you set it up:
 
 | Feature | What leaves the Mac |
 | --- | --- |
-| Account usage reads | The provider CLI's authenticated usage request, using its own sign-in; Warden sends no prompt |
 | Remote SSH monitoring | Bundled collector code sent to a host you add; filtered states and counters return over SSH. Remote CLIs perform their own prompt-free account usage reads. No data goes to a Warden service |
-| Optional memory-only HTTPS monitoring | After one SSH login, a temporary Linux process sends redacted telemetry encrypted for this Mac through the configured relay. Routing hashes and liveness configuration persist. Cloudflare replaces one stored opaque packet per host; packets older than 90 seconds are deleted at the next feed read. The Node relay keeps its latest packet in memory. No encryption key or conversation content reaches either relay |
+| Optional memory-only HTTPS monitoring | After one SSH login, a temporary Linux process sends redacted telemetry encrypted for this Mac through the configured relay. Routing hashes and liveness configuration persist. Cloudflare replaces one stored opaque packet per host; packets older than 90 seconds are deleted at the next feed read. The Node relay keeps its latest packet in memory. No encryption key or conversation content reaches either relay. Whoever runs the relay sees the IP addresses of the Mac and the server, access tokens, which limits you follow, and when readings are sent. The included relay is run by Warden's developer |
 | Provider status checks | A request to `status.claude.com` or `status.openai.com`, with no cookies or session details, at most every five minutes while a relevant failure is observed |
 | Local paired phone | Session details and answers encrypted over HTTPS directly between Mac and phone |
 | Self-hosted relay | End-to-end encrypted packets; the relay keeps routing-token hashes, last-connection times, and push subscriptions, without session history |
-| Your automation scripts | Whatever the script sends, which can include alert titles, questions, project paths, or a phone page address |
+| Your automation scripts | Whatever the script sends, which can include session titles, questions, project paths, or a phone page address |
 
-Account reads, SSH hosts, status checks, phone access, and automations have settings controls. The downloadable beta includes local phone access; relay deployment is separate.
+SSH hosts, status checks, phone access, and automations have settings controls. The downloadable beta includes local phone access; relay deployment is separate.
 
 ## Remove collected data
 
-Quit Warden before deleting `~/Library/Application Support/Warden` to remove its collected data. Disconnect hooks and revoke phone pairing before uninstalling. The original Claude settings backups remain in the account folder for recovery.
+Quit Warden before deleting `~/Library/Application Support/Warden` to remove its collected data. Disconnect hooks, remove SSH hosts, and revoke phone pairing before uninstalling. The original Claude settings backups remain in the account folder for recovery.
 
 Turning recording off pauses collection; it does not erase previous totals. See [Update or uninstall](../getting-started.md#update-or-uninstall) and [train-guard removal](../guide/train-guard.md#migrate-or-remove).

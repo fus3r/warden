@@ -46,4 +46,4 @@ The Mac and phone encrypt session state and replies using per-device keys. The r
 
 See [Relay hosting](relays.md#self-hosted-node-relay) for setup and physical-device checks. Local pairing does not verify mobile-data or locked-screen notification delivery.
 
-**Related:** [Phone troubleshooting](../reference/troubleshooting.md#the-phone-cannot-connect) · [Sources and privacy](../reference/privacy.md#optional-network-access)
+**Related:** [Phone troubleshooting](../reference/troubleshooting.md#the-phone-cannot-connect) · [Sources and privacy](../reference/privacy.md#network-access)

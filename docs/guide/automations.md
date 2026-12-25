@@ -48,10 +48,10 @@ Event types are `needs-you`, `finished`, `context`, `cache-expiring`, `limit-war
 
 ## Phone notification example
 
-**Add Phone Example** writes `notify-phone.sh`. Enter a topic in that script to send alerts to the [ntfy](https://ntfy.sh) app. If a phone is paired, tapping its notification can open Warden's phone page.
+**Add Phone Example** writes `notify-phone.sh`. If you added it before build 15, delete the file and add it again: the earlier script let an alert starting with `@` send a file from your Mac. Enter a topic in that script to send alerts to the [ntfy](https://ntfy.sh) app. If a phone is paired, tapping its notification can open Warden's phone page.
 
-Automation scripts can send their event content to services you choose. Titles and messages can include a session title or question; approval alerts name the tool, without its command or file. Review the script and destination before enabling it. A phone page address may grant access to private session information and should not be shared publicly.
+Automation scripts can send their event content to services you choose. Titles and messages can include a session's title or a question; approval alerts name the tool, without its command or file. A session that has no title of its own is named by its folder, so your prompt is not included. Review the script and destination before enabling it. A phone page address may grant access to private session information and should not be shared publicly.
 
 The relay's built-in generic push notifications are separate from these scripts. See [Phone access](phone.md).
 
-**Related:** [Notifications and sounds](notifications.md) · [Optional network access](../reference/privacy.md#optional-network-access)
+**Related:** [Notifications and sounds](notifications.md) · [Optional network access](../reference/privacy.md#network-access)

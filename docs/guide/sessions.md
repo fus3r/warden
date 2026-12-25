@@ -25,7 +25,7 @@ The number counts sessions working or waiting for you. The lantern lights while 
 | **Work Planner** | Observed constraints for a work period | [Review before more work](planner.md) |
 | **History** | Usage, quota allocation, and activity reports | [Inspect local history](history.md) |
 
-Session names come from Claude Code's title or session name and Codex's thread names. Without a title, a Claude session can use the start of its last prompt, kept in memory only; otherwise Warden shows the folder.
+Session names come from Claude Code's title or session name and Codex's thread names. Without a title, a Claude session can use the start of its last prompt, kept in memory; otherwise Warden shows the folder.
 
 A session whose own turn ended stays under Working while its background agents work. A programmatic run such as `claude -p` or `codex exec` remains under Needs You only while its process runs; stopped runs move to Recent Sessions with their reason.
 
@@ -35,7 +35,7 @@ Saved Claude background jobs without recent conversation activity do not count a
 
 Click **Live Output…** in the lantern menu to open a window of read-only terminals, one for each active local session and available subagent. A background `codex exec` started by Claude Code is available here even without a terminal tab. Panes fill the window in balanced rows and keep their places. A pane that needs you has an orange outline.
 
-Each pane reads like the agent's own command-line interface: its written updates with their formatting, lists, and links, below your latest prompt. A link to a document or an image opens it; other files and folders are shown in Finder. The line at the bottom shows the turn's running time and the latest command, or what the session is waiting for. New replies type in while **Follow Output** is on, and appear at once with macOS Reduce Motion enabled. After you scroll up to read, **Latest** returns to the newest output.
+Each pane reads like the agent's own command-line interface: its written updates with their formatting, lists, and links, below your latest prompt. A link to a document or an image opens it; other files and folders, and a document's name that leads to something else, are shown in Finder. The line at the bottom shows the turn's running time and the latest command, or what the session is waiting for. New replies type in while **Follow Output** is on, and appear at once with macOS Reduce Motion enabled. After you scroll up to read, **Latest** returns to the newest output.
 
 Commands and their output stay hidden until you ask for them. Click **Show commands** on a pane, or press ⌃O for every pane, to show them in order between the messages. To give one agent the whole window, click its zoom button, double-click its title, or press ⌘1 to ⌘9; press Esc or click **All Agents** to return. Warden keeps a bounded recent portion of each log in memory while the window is open. Where an interactive host exists, **Open Conversation** in the pane's **…** menu returns to it.
 
